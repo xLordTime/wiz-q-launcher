@@ -661,7 +661,7 @@ def test_desktop_presets_and_small_window_render(desktop):
         assert window.width() <= 1000
         assert window.height() <= 700
         assert not window.grab().isNull()
-        assert window.breadcrumb.buttons[0].isVisible()
+        assert window.breadcrumb.buttons[0].isVisible() == (theme.id != "mini")
 
 
 def test_selection_contrast_in_all_themes_and_low_contrast_custom_themes():
@@ -714,7 +714,7 @@ def test_checkbox_and_unfocused_selection_are_rendered_in_every_theme(desktop):
         window.launch_page.search.setFocus()
         app.processEvents()
         # The row must remain strongly highlighted after focus moves to the search box.
-        cell = view.visualRect(view.indexFromItem(first, 4))
+        cell = view.visualRect(view.indexFromItem(first, 3 if theme.id == "mini" else 4))
         image = view.viewport().grab().toImage()
         actual = image.pixelColor(round((cell.right() - 8) * scale), round(cell.center().y() * scale))
         assert actual.name() == colors.background, (theme.id, actual.name(), colors.background)

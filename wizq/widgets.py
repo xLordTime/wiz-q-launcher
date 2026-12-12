@@ -99,6 +99,7 @@ class Signals(QObject):
     error = Signal(str)
     done = Signal()
     progress = Signal(int)
+    stage = Signal(str)
 
 
 class Task(QRunnable):

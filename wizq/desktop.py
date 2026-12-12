@@ -172,6 +172,12 @@ class DesktopShell:
         mini_line.setSpacing(4)
         mini_line.addWidget(Button("Launch", lambda: self.navigate(0)))
         mini_line.addStretch()
+        self.mini_pin = QToolButton()
+        self.mini_pin.setText("Immer oben")
+        self.mini_pin.setCheckable(True)
+        self.mini_pin.setChecked(get(self.store, "launcher_keep_above"))
+        self.mini_pin.toggled.connect(lambda checked: self.settings_page.save("launcher_keep_above", checked))
+        mini_line.addWidget(self.mini_pin)
         mini_line.addWidget(Button("Einstellungen", lambda: self.navigate(4)))
         self.mini_header.hide()
         root.addWidget(self.mini_header)
@@ -507,10 +513,11 @@ class DesktopShell:
         self.toolbar.setVisible(not mini and get(self.store, "show_launcher_toolbar"))
         self.launch_page.details.setVisible(not mini and get(self.store, "show_account_details"))
         self.launch_page.set_compact(mini)
-        self.setMinimumSize(620, 420) if mini else self.setMinimumSize(900, 610)
+        self.setMinimumSize(560, 360) if mini else self.setMinimumSize(900, 610)
         self.stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored) if mini else self.stack.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         if previous != mini:
             if mini:
-                self.resize(720, 500)
+                size = self.store.get("mini_window_size", [660, 440])
+                self.resize(max(560, int(size[0])), max(360, int(size[1])))
             else:
                 self.resize(1120, 760)

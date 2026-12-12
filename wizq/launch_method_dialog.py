@@ -14,10 +14,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .game_install import CLIENT
+from .game_install import CLIENT, is_steam_install
 from .launch_methods import (
     LAUNCH_METHOD_PATH_PREFIX,
     MODE_NAMES,
+    client_path,
     delete_launch_method,
     launch_methods,
     save_launch_method,
@@ -128,6 +129,7 @@ class LaunchMethodsDialog(QDialog):
         layout.addWidget(self.details)
         self.edit_button = Button("Bearbeiten …", self.edit_selected)
         self.delete_button = Button("Löschen …", self.delete_selected)
+        layout.addWidget(Button("Prüfen / reparieren …", self.repair_selected))
         layout.addLayout(
             row(
                 Button("Neu …", lambda: self.open_editor(), primary=True),
@@ -204,3 +206,31 @@ class LaunchMethodsDialog(QDialog):
             return
         self.changed = True
         self.refresh()
+
+
+
+    def repair_selected(self):
+        method = self.selected_method()
+        if not method:
+            return
+        path = self.store.get(LAUNCH_METHOD_PATH_PREFIX + method.id, "")
+        try:
+            exe = client_path(path)
+            if not exe.is_file():
+                raise ValueError("Clientdatei fehlt. Bitte den richtigen Pfad auswählen.")
+            from .steam_profiles import steam_client
+
+            steam = method.steam or is_steam_install(exe)
+            resolved = steam_client(exe, method.region) if steam else exe
+            if not resolved.is_file():
+                raise ValueError("Regionsclient fehlt.")
+            host, port = login_endpoint(self.store, method.region, steam=steam)
+            if steam == method.steam and resolved == exe:
+                self.details.setText(f"Prüfung OK · {host}:{port}\n{resolved}")
+                return
+            if QMessageBox.question(self, "Startmethode reparieren", f"Modus: {MODE_NAMES[steam]}\nClient: {resolved}\nLogin: {host}:{port}") == QMessageBox.StandardButton.Yes:
+                save_launch_method(self.store, method.name, method.region, steam, str(resolved), method_id=method.id)
+                self.changed = True
+                self.refresh(method.id)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self.details.setText(str(exc))

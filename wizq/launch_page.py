@@ -103,7 +103,7 @@ class LaunchPage(QWidget):
         self.accounts.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.accounts.setAllColumnsShowFocus(True)
         self.accounts.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.accounts.setMinimumHeight(145)
+        self.accounts.setMinimumHeight(100)
         self.accounts.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for column, width in ((1, 110), (2, 65), (3, 135), (4, 110)):
             self.accounts.setColumnWidth(column, width)
@@ -143,7 +143,7 @@ class LaunchPage(QWidget):
         self.running.setHeaderLabels(["Account", "Region", "Status", "Sitzung", "PID"])
         self.running.setRootIsDecorated(False)
         self.running.setUniformRowHeights(True)
-        self.running.setMinimumHeight(75)
+        self.running.setMinimumHeight(55)
         self.running.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for col, width in ((1, 65), (2, 110), (3, 110), (4, 65)):
             self.running.setColumnWidth(col, width)
@@ -219,6 +219,13 @@ class LaunchPage(QWidget):
         self.group.currentIndexChanged.connect(self.refresh)
         self.search.textChanged.connect(self.refresh)
         self.refresh_groups()
+        for tree, name in ((self.accounts, "accounts"), (self.running, "running")):
+            header = tree.header()
+            header.setSectionsMovable(True)
+            header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            header.customContextMenuRequested.connect(lambda pos, t=tree, n=name: self.column_menu(t, n, pos))
+            header.sectionMoved.connect(lambda *_, t=tree, n=name: self.save_columns(t, n))
+            header.sectionResized.connect(lambda *_, t=tree, n=name: self.save_columns(t, n))
 
     def refresh_groups(self):
         selected = self.group.currentData() if self.group.count() else "all"
@@ -643,9 +650,8 @@ class LaunchPage(QWidget):
         self.mini_more.setVisible(enabled)
         self.instance_tools.setVisible(not enabled)
         self.profile_menu.setVisible(not enabled)
-        self.accounts.setColumnHidden(1, enabled)
-        self.accounts.setColumnHidden(4, enabled)
-        self.running.setColumnHidden(4, enabled)
+        self.restore_columns(self.accounts, "accounts", enabled, [1, 4])
+        self.restore_columns(self.running, "running", enabled, [4])
         if getattr(self, "_compact", None) != enabled:
             self.splitter.setSizes([320, 95] if enabled else [365, 175])
         self._compact = enabled
@@ -696,3 +702,52 @@ class LaunchPage(QWidget):
             lambda: backend.run_autologin(instance["hwnd"], instance["pid"], instance["created"], 2, credentials),
             lambda warning: self.window.notice(warning or "Anmeldedaten eingegeben. Anmeldung im Spiel prüfen."),
         )
+
+
+
+    def column_key(self, name, mini=None):
+        mini = getattr(self, "_compact", False) if mini is None else mini
+        return f"table_columns:{name}:{'mini' if mini else 'normal'}"
+
+
+    def restore_columns(self, tree, name, mini, defaults):
+        state = self.window.store.get(self.column_key(name, mini), {})
+        self._restoring_columns = True
+        try:
+            header = tree.header()
+            for col in range(tree.columnCount()):
+                tree.setColumnHidden(col, col != 0 and col in state.get("hidden", defaults if mini else []))
+                width = state.get("widths", {}).get(str(col))
+                if isinstance(width, int) and 30 <= width <= 1500:
+                    tree.setColumnWidth(col, width)
+            for visual, logical in enumerate(state.get("order", list(range(tree.columnCount())))):
+                if isinstance(logical, int) and 0 <= logical < tree.columnCount() and visual < tree.columnCount():
+                    header.moveSection(header.visualIndex(logical), visual)
+        finally:
+            self._restoring_columns = False
+
+
+    def save_columns(self, tree, name):
+        if getattr(self, "_restoring_columns", False) or not hasattr(self, "_compact"):
+            return
+        header = tree.header()
+        self.window.store.set(self.column_key(name), {
+            "hidden": [i for i in range(tree.columnCount()) if tree.isColumnHidden(i)],
+            "widths": {str(i): tree.columnWidth(i) for i in range(tree.columnCount()) if not tree.isColumnHidden(i)},
+            "order": [header.logicalIndex(i) for i in range(tree.columnCount())],
+        })
+
+
+    def column_menu(self, tree, name, position):
+        menu = QMenu(tree)
+        for col in range(1, tree.columnCount()):
+            action = menu.addAction(tree.headerItem().text(col))
+            action.setCheckable(True)
+            action.setChecked(not tree.isColumnHidden(col))
+            action.toggled.connect(lambda visible, c=col: self.toggle_column(tree, name, c, visible))
+        menu.exec(tree.header().mapToGlobal(position))
+
+
+    def toggle_column(self, tree, name, col, visible):
+        tree.setColumnHidden(col, not visible)
+        self.save_columns(tree, name)

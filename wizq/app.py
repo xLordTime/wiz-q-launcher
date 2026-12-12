@@ -2,15 +2,17 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import logging
 import os
 import sqlite3
 import subprocess
 import sys
 import time
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cryptography.fernet import InvalidToken
-from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, Qt, QThreadPool, QTimer
+from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QSignalBlocker, Qt, QThreadPool, QTimer
 from PySide6.QtGui import QColor, QIcon, QKeySequence, QPalette, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -167,6 +169,10 @@ class Window(DesktopShell, QMainWindow):
     def __init__(self, paths, store, vault, safe_mode=False):
         super().__init__()
         self.paths, self.store, self.vault, self.safe_mode = paths, store, vault, safe_mode
+        self.launch_logger = logging.Logger("wizq.launch")
+        self.log_handler = RotatingFileHandler(paths.directory("logs") / "launch.log", maxBytes=1024 * 1024, backupCount=4, encoding="utf-8")
+        self.log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        self.launch_logger.addHandler(self.log_handler)
         self.window_manager = WindowManager(store)
         self.sessions = Sessions(store)
         self.tasks, self.launch_tasks = set(), set()
@@ -311,6 +317,8 @@ class Window(DesktopShell, QMainWindow):
         if "launcher_keep_above" in changed:
             flag = Qt.WindowType.WindowStaysOnTopHint
             keep_above = get(self.store, "launcher_keep_above")
+            with QSignalBlocker(self.mini_pin):
+                self.mini_pin.setChecked(keep_above)
             if bool(self.windowFlags() & flag) != keep_above:
                 visible, state = self.isVisible(), self.windowState()
                 self.setWindowFlag(flag, keep_above)
@@ -494,13 +502,21 @@ class Window(DesktopShell, QMainWindow):
             code = account["region"] if account else region
 
             def start(
-                a=account, c=code, lang=language, delay=get(self.store, "launch_delay") if index else 0
+                a=account, c=code, lang=language, delay=get(self.store, "launch_delay") if index else 0, report=None
             ):
                 if delay:
                     time.sleep(delay)
-                return backend.launch(self.store, self.vault, c, a, language=lang, steam=steam)
+                return backend.launch(self.store, self.vault, c, a, language=lang, steam=steam, progress=report)
 
-            self.run_task(Task(start), self.instance_started, launch=True)
+            task = Task(lambda: None)
+            task.fn = lambda fn=start, signal=task.signals.stage: fn(report=signal.emit)
+            task.signals.stage.connect(self.launch_progress)
+            task.signals.error.connect(lambda _: self.launch_logger.error("Launch failed; see last stage"))
+            self.run_task(task, self.instance_started, launch=True)
+
+    def launch_progress(self, stage):
+        self.launch_logger.info("%s", stage)
+        self.notice(stage)
 
     def instance_started(self, result):
         minimize = (
@@ -511,7 +527,7 @@ class Window(DesktopShell, QMainWindow):
                 result["pid"], result["created"], result["hwnd"], result["region"], result["account_id"]
             )
         if result["steam"]:
-            message = f"Steam-Direktstart · {result['login_endpoint']} · Aktive Steam-Sitzung; Anmeldung im Spiel prüfen"
+            message = result["warning"] or f"Steam-Direktstart · {result['login_endpoint']} · Aktive Steam-Sitzung; Anmeldung im Spiel prüfen"
         else:
             message = result["warning"] or (
                 "Client gestartet · Anmeldedaten eingegeben. Serveranmeldung im Spiel prüfen."
@@ -742,7 +758,7 @@ class Window(DesktopShell, QMainWindow):
         self.sessions.stop()
         size = self.normalGeometry().size()
         if size.isValid():
-            self.store.set("window_size", [size.width(), size.height()])
+            self.store.set("mini_window_size" if getattr(self, "_mini_mode", False) else "window_size", [size.width(), size.height()])
         if get(self.store, "show_navigation_tree") and not getattr(self, "_mini_mode", False):
             self.store.set("desktop_split", self.desktop_split.sizes())
         self.store.set("launch_split", self.launch_page.splitter.sizes())

@@ -84,3 +84,6 @@ The original MIT copyright notice is retained. Complete native adapter source an
 
 
 
+
+### Mini und Steam-Diagnose
+Mini ist Standard für neue Profile. Rechtsklick auf Tabellenkopf: Spalten wählen; Immer oben optional. Einstellungen → Debug → Logordner: Startphasen in launch.log. Startmethoden verwalten → Prüfen / reparieren. Experimentellen Steam-Autologin nur aktivieren, wenn der Client stets die leere Loginmaske öffnet.

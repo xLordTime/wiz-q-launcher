@@ -85,13 +85,17 @@ def steam_arguments(server, port, language):
     return args
 
 
-def start_client(exe, server, port, language, region, *, prepare=None, activate=None):
+def start_client(exe, server, port, language, region, *, prepare=None, activate=None, progress=None):
     """Shared Steam launch route for the GUI and diagnostic script."""
     exe = Path(exe)
+    report = progress or (lambda _: None)
     with LOCK:
+        report("Steam: Sitzung prüfen und gegebenenfalls starten")
         (prepare or prepare_steam)(exe.parent)
+        report("Steam: regionales Patchprofil aktivieren")
         LOG.info("Steam: applying regional patch profile (%s/%s)", region, language)
         (activate or activate_profile)(exe, region, language)
+        report("Steam: Client mit bereinigter Prozessumgebung starten")
         LOG.info("Steam: launching game client")
         process = external_popen([str(exe), *steam_arguments(server, port, language)], cwd=exe.parent)
         LOG.info("Steam: game PID %s", process.pid)

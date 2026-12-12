@@ -270,6 +270,14 @@ SETTINGS = [
         high=180,
     ),
     Setting(
+        "steam_autologin",
+        "Launcher & Regionen",
+        "Steam · Automatische Eingabe (experimentell)",
+        False,
+        "Nur aktivieren, wenn Steam-Direktstart immer die leere Wizard101-Anmeldemaske öffnet. Keine automatische Bildschirmerkennung. Ohne Daten bleibt die Steam-Sitzung aktiv.",
+        local=True,
+    ),
+    Setting(
         "login_ready_timeout",
         "Launcher & Regionen",
         "Autologin: Initialisierung abwarten (Sekunden)",

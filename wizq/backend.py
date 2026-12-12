@@ -157,7 +157,9 @@ def open_game_patcher(store, region):
     return patcher
 
 
-def launch(store, vault, region, account=None, language=None, *, steam=False):
+def launch(store, vault, region, account=None, language=None, *, steam=False, progress=None):
+    report = progress or (lambda _: None)
+    report("Startprofil wird geprüft")
     if sys.platform != "win32":
         raise RuntimeError("Der Spielstart ist nur unter Windows möglich.")
     method_id = account.get("launch_method_id") if account else None
@@ -191,14 +193,16 @@ def launch(store, vault, region, account=None, language=None, *, steam=False):
             "oder öffne dort den Patch-Assistenten über Spiel aktualisieren."
         )
         patch_help = f"Bei einem veralteten Client öffne {GAME_UPDATE}."
+    report(f"Region {region.upper()} · Sprache {language} · Steam {steam}")
     try:
         if steam:
             exe = steam_client(exe, region)
         if not exe.is_file():
             raise ValueError(missing)
+        report("Clientdatei gefunden")
         if steam:
             pid = start_client(exe, server, port, language, region,
-                               prepare=prepare_steam, activate=activate_profile).pid
+                               prepare=prepare_steam, activate=activate_profile, progress=report).pid
         else:
             native = native_module() if path else None
             if native:
@@ -208,6 +212,7 @@ def launch(store, vault, region, account=None, language=None, *, steam=False):
                 pid = subprocess.Popen(args, cwd=exe.parent).pid
     except (OSError, RuntimeError) as exc:
         raise RuntimeError(f"Client konnte nicht gestartet werden · {exe}. {exc}") from None
+    report(f"Client gestartet · PID {pid} · warte auf Fenster")
     exited = f"Client vor dem Login beendet · {exe}. {patch_help}"
     try:
         created = psutil.Process(pid).create_time()
@@ -225,21 +230,24 @@ def launch(store, vault, region, account=None, language=None, *, steam=False):
         raise RuntimeError(
             f"Fenster des gestarteten Clients wurde nicht rechtzeitig gefunden · {exe}."
         )
+    report("Spielfenster eindeutig zugeordnet")
     warning = None
-    if account and not steam:
+    if account and (not steam or (get(store, "steam_autologin") and vault.key is not None)):
         credentials = store.credentials(vault, account["id"])
         if credentials["username"].strip() and credentials["password"]:
             if not alive(pid, created):
                 raise RuntimeError(exited)
+            report("Autologin: Initialisierung und Eingabe")
             warning = run_autologin(
                 hwnd, pid, created, get(store, "login_ready_timeout"), credentials
             )
-        else:
+        elif not steam:
             warning = (
                 "Autologin · Ergänze die Zugangsdaten in den Account-Eigenschaften. "
                 "Das Fenster bleibt für die manuelle Anmeldung offen."
             )
         del credentials
+    report("Autologin: Hinweis" if warning else "Start abgeschlossen; Spielanmeldung im Client prüfen")
     if account and get(store, "set_window_title"):
         set_title(hwnd, account["nickname"])
     return {

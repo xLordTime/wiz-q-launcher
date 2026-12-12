@@ -160,6 +160,9 @@ class SettingsPage(QWidget):
 
     def debug_actions(self):
         card, layout = panel()
+        layout.addWidget(label("Startdiagnose", name="metric"))
+        layout.addWidget(Button("Logordner öffnen", lambda: __import__("os").startfile(str(self.window.paths.directory("logs")))))
+        layout.addWidget(label("launch.log enthält Startphasen und Prozess-IDs; maximal fünf rotierende Dateien, keine Zugangsdaten.", muted=True))
         layout.addWidget(label("Achtung · Neues Standardprofil", name="metric"))
         layout.addWidget(label(f"Aktuelles Profil · {self.window.paths.root}", muted=True))
         layout.addWidget(

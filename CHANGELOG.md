@@ -1,5 +1,11 @@
 # Changelog
 
+## v6.0.7-beta.4
+
+- Fix Mini rendering assertions, configurable columns, compact window and pin toggle.
+- Add launch diagnostics, profile repair and experimental opt-in Steam autologin.
+- Update help and documentation.
+
 ## v6.0.7-beta.3
 
 - Add Mini as the compact default theme for new profiles. Existing chosen themes are preserved.
