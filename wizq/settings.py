@@ -554,6 +554,19 @@ BY_KEY = {s.key: s for s in SETTINGS}
 
 def get(store, key):
     spec = BY_KEY[key]
+    if key.startswith("region_steam_address_"):
+        value = store.get(key, spec.default)
+        region = key.removeprefix("region_steam_address_")
+        # Resolve legacy defaults on every read, including imported profiles.
+        if region != "us" and isinstance(value, str):
+            host, _, port = value.strip().lower().partition(":")
+            if port in ("", "12000") and (
+                host == "login.eu.wizard101.com"
+                or (region != "gb" and host == "login-en.eu.wizard101.com")
+                or (region == "gb" and host == "login-gb.eu.wizard101.com")
+            ):
+                return spec.default
+        return value
     if key == "launcher_close_action":
         chosen = store.get(key)
         if chosen in spec.choices:

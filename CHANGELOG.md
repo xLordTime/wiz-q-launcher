@@ -1,5 +1,9 @@
 # Changelog
 
+## v6.0.7-beta.2
+
+- Resolve legacy generic Steam EU login endpoints to the regional default in existing profiles and launch previews; preserve custom hosts and non-default ports.
+
 ## v6.0.7-beta.1
 
 - Use a shared Steam launch engine and restore the Windows DLL search directory for external processes in frozen builds.

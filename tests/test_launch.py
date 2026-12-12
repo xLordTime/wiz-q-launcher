@@ -409,3 +409,17 @@ def test_worker_rejects_foreign_window_before_touching_client(worker, monkeypatc
     assert backend.login_worker() == 2
     assert not calls
     assert json.loads(capsys.readouterr().out) == {"code": "identity"}
+
+
+
+@pytest.mark.parametrize("old", ["login.eu.wizard101.com:12000", "login-en.eu.wizard101.com:12000",
+                                 "LOGIN.EU.WIZARD101.COM"])
+def test_legacy_steam_de_endpoint_uses_regional_default(profile, old):
+    from wizq.settings import login_endpoint
+
+    _, store, _ = profile
+    store.set("region_steam_address_de", old)
+    assert get(store, "region_steam_address_de") == "login-de.eu.wizard101.com:12000"
+    assert login_endpoint(store, "de", steam=True) == ("login-de.eu.wizard101.com", 12000)
+    store.set("region_steam_address_de", "login.example.test:12008")
+    assert login_endpoint(store, "de", steam=True) == ("login.example.test", 12008)
