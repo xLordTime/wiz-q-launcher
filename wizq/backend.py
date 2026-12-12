@@ -15,6 +15,7 @@ import psutil
 from .game_install import CLIENT, PATCHER, install_folder, is_steam_install
 from .launch_methods import LAUNCH_METHOD_PATH_PREFIX, client_path, launch_method
 from .settings import GAME_LANGUAGES, game_language, get, login_endpoint
+from .steam_launch import prepare_steam
 
 PROCESS_NAME = CLIENT.name.casefold()
 GAME_FOLDERS = "Einstellungen → Launcher & Regionen"
@@ -190,11 +191,14 @@ def launch(store, vault, region, account=None, language=None, *, steam=False):
     try:
         if not exe.is_file():
             raise ValueError(missing)
-        native = native_module() if path else None
+        if steam:
+            prepare_steam(exe.parent)
+        # The existing native Python interface does not expose Steam mode.
+        native = native_module() if path and not steam else None
         if native:
             pid = native.launch(str(path), f"{server}:{port}", language)
         else:
-            args = [str(exe), *launch_arguments(server, port, language)]
+            args = [str(exe), *(['-ST'] if steam else []), *launch_arguments(server, port, language)]
             pid = subprocess.Popen(args, cwd=exe.parent).pid
     except (OSError, RuntimeError) as exc:
         raise RuntimeError(f"Client konnte nicht gestartet werden · {exe}. {exc}") from None

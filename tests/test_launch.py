@@ -73,19 +73,17 @@ def test_steam_account_starts_client_on_configured_server_without_credentials(
     result = backend.launch(store, vault, "de", account, "de")
     assert result["account_id"] == ident and result["steam"]
     assert result["login_endpoint"] == "login-en.eu.wizard101.com:12000"
-    if native:
-        assert calls == [(str(install), "login-en.eu.wizard101.com:12000", "de")]
-    else:
-        assert calls == [(
-            [str(install / game_install.CLIENT), "-L", "login-en.eu.wizard101.com", "12000", "-A", "de"],
-            {"cwd": install / "Bin"},
-        )]
+    assert calls == [(
+        [str(install / game_install.CLIENT), "-ST", "-L", "login-en.eu.wizard101.com", "12000", "-A", "de"],
+        {"cwd": install / "Bin"},
+    )]
 
 
 def test_empty_steam_and_standard_launch_use_independent_server_addresses(launch_environment, monkeypatch):
     store, vault, install = launch_environment
     calls = []
     monkeypatch.setattr(backend, "native_module", lambda: SimpleNamespace(launch=lambda *a: calls.append(a) or 42))
+    monkeypatch.setattr(backend.subprocess, "Popen", lambda args, **kw: calls.append((args, kw)) or SimpleNamespace(pid=42))
     key = "region_steam_address_de"
     with pytest.raises(ValueError, match="Hostnamen"):
         set_value(store, key, "login.example.test:70000")
@@ -96,7 +94,7 @@ def test_empty_steam_and_standard_launch_use_independent_server_addresses(launch
     standard = backend.launch(store, vault, "de", language="us")
     assert not standard["steam"]
     assert calls == [
-        (str(install), "login.example.test:12345", "us"),
+        ([str(install / game_install.CLIENT), "-ST", "-L", "login.example.test", "12345"], {"cwd": install / "Bin"}),
         (str(install), "login-de.eu.wizard101.com:12000", "us"),
     ]
     assert get(store, "region_steam_address_us") == "login.us.wizard101.com:12000"
@@ -146,7 +144,7 @@ def test_custom_method_uses_exact_client_and_server_profile(launch_environment, 
     if steam:
         vault.lock()
     result = backend.launch(store, vault, other_region, account)
-    args = [str(client), "-L", host, "12000"]
+    args = [str(client), *(["-ST"] if steam else []), "-L", host, "12000"]
     if region == "de":
         args += ["-A", "de"]
     assert starts == [(args, {"cwd": client.parent})]
@@ -223,6 +221,7 @@ def launch_environment(profile, monkeypatch, tmp_path):
     (install / "Bin/WizardGraphicalClient.exe").write_bytes(b"synthetic-test-client")
     store.set("region_install_de", str(install))
     monkeypatch.setattr(backend.sys, "platform", "win32")
+    monkeypatch.setattr(backend, "prepare_steam", lambda *_: None)
     monkeypatch.setattr(backend.psutil, "Process", lambda pid: SimpleNamespace(create_time=lambda: 10.0))
     monkeypatch.setattr(backend, "alive", lambda pid, created: (pid, created) == (42, 10.0))
     monkeypatch.setattr(backend, "window_handles", lambda: [(123, 42), (999, 88)])
