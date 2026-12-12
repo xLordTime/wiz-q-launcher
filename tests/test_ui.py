@@ -16,6 +16,7 @@ def test_all_pages_themes_and_help_render(app, profile, tmp_path, monkeypatch):
     store.set("check_for_updates", False)
     store.set("discord_rich_presence", False)
     store.set("performance", "eco")
+    store.set("theme", "aero-explorer")
     store.save_account(vault, "Merlin", "synthetic", "synthetic-password", "de")
     window = Window(paths, store, vault)
     window.heartbeat.stop()

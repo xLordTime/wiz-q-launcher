@@ -166,6 +166,15 @@ class DesktopShell:
         root = QVBoxLayout(self.background)
         root.setContentsMargins(5, 5, 5, 0)
         root.setSpacing(5)
+        self.mini_header = QWidget()
+        mini_line = QHBoxLayout(self.mini_header)
+        mini_line.setContentsMargins(0, 0, 0, 0)
+        mini_line.setSpacing(4)
+        mini_line.addWidget(Button("Launch", lambda: self.navigate(0)))
+        mini_line.addStretch()
+        mini_line.addWidget(Button("Einstellungen", lambda: self.navigate(4)))
+        self.mini_header.hide()
+        root.addWidget(self.mini_header)
         root.addWidget(self.breadcrumb)
         root.addWidget(self.desktop_split, 1)
         self.setCentralWidget(self.background)
@@ -484,3 +493,23 @@ class DesktopShell:
                 control.addItem(self.theme.name, self.theme.id)
             control.setCurrentIndex(max(0, control.findData(self.theme.id)))
         self.navigation_tree.setAnimated(Button.motion)
+        self.apply_mini_layout()
+
+
+    def apply_mini_layout(self):
+        mini = self.theme.id == "mini"
+        previous = getattr(self, "_mini_mode", None)
+        self._mini_mode = mini
+        self.mini_header.setVisible(mini)
+        self.menuBar().setVisible(not mini)
+        self.breadcrumb.setVisible(not mini)
+        self.navigation_tree.setVisible(not mini and get(self.store, "show_navigation_tree"))
+        self.toolbar.setVisible(not mini and get(self.store, "show_launcher_toolbar"))
+        self.launch_page.details.setVisible(not mini and get(self.store, "show_account_details"))
+        self.launch_page.set_compact(mini)
+        self.setMinimumSize(620, 420) if mini else self.setMinimumSize(900, 610)
+        if previous != mini:
+            if mini:
+                self.resize(720, 500)
+            else:
+                self.resize(1120, 760)

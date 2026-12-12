@@ -1,5 +1,10 @@
 # Changelog
 
+## v6.0.7-beta.3
+
+- Add Mini as the compact default theme for new profiles. Existing chosen themes are preserved.
+- Combine account management and launch actions in the compact main page; retain advanced pages under Settings.
+
 ## v6.0.7-beta.2
 
 - Resolve legacy generic Steam EU login endpoints to the regional default in existing profiles and launch previews; preserve custom hosts and non-default ports.

@@ -129,6 +129,11 @@ class SettingsPage(QWidget):
             content.addRow("", label(spec.help, muted=True))
             self.body.addWidget(card)
             self.rows.append((spec.section, spec.title + " " + spec.help + " " + spec.key, card))
+        advanced, advanced_layout = panel()
+        advanced_layout.addWidget(label("Weitere Funktionen", name="metric"))
+        for title, index in (("Account- und Gruppenverwaltung", 1), ("Spielzeit", 2), ("Add-ons", 3), ("Hilfe", 5)):
+            advanced_layout.addWidget(Button(title, lambda _, i=index: window.navigate(i)))
+        self.extra("Allgemein", advanced, "Account Gruppen Spielzeit Addons Hilfe")
         window_card, window_layout = panel()
         window_layout.addWidget(label("Spielfenster", name="metric"))
         window_layout.addWidget(Button("Fenster anordnen und bearbeiten …", window.arrange_windows))

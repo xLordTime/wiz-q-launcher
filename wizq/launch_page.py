@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QMessageBox,
     QSpinBox,
     QSplitter,
     QToolBar,
@@ -77,6 +78,20 @@ class LaunchPage(QWidget):
             "Gilt für alle ausgewählten Accounts. Serverprofil verwendet die Sprache der jeweiligen Region aus den Einstellungen."
         )
         body.addLayout(row(self.search, self.region, self.game_language))
+        self.mini_controls = QWidget()
+        mini_row = QHBoxLayout(self.mini_controls)
+        mini_row.setContentsMargins(0, 0, 0, 0)
+        mini_row.setSpacing(4)
+        mini_row.addWidget(Button("+ Account", lambda: window.accounts_page.add()))
+        mini_row.addWidget(Button("Bearbeiten", self.edit_current))
+        mini_row.addWidget(Button("+ Gruppe", lambda: window.accounts_page.add_group()))
+        mini_row.addStretch()
+        self.mini_group = Combo()
+        self.mini_group.currentIndexChanged.connect(lambda _: self.group.setCurrentIndex(self.mini_group.currentIndex()))
+        self.group.currentIndexChanged.connect(lambda _: self.sync_mini_group())
+        mini_row.addWidget(self.mini_group)
+        self.mini_controls.hide()
+        body.addWidget(self.mini_controls)
         self.accounts = QTreeWidget()
         self.accounts.setObjectName("launchAccounts")
         self.accounts.setHeaderLabels(["Nickname", "Startauswahl", "Region", "Gruppe", "Spielzeit"])
@@ -120,6 +135,7 @@ class LaunchPage(QWidget):
         body.addWidget(self.details)
         self.splitter.addWidget(accounts_area)
         instances = QGroupBox("Laufende Instanzen")
+        self.instances_box = instances
         instances_body = QVBoxLayout(instances)
         instances_body.setContentsMargins(7, 12, 7, 5)
         instances_body.setSpacing(4)
@@ -146,6 +162,7 @@ class LaunchPage(QWidget):
             ("Neue Instanz …", "add", self.empty_dialog),
         ):
             tools.addAction(desktop_icon(icon), text, callback)
+        self.instance_tools = tools
         instances_body.addWidget(tools)
         self.splitter.addWidget(instances)
         saved = window.store.get("launch_split", [365, 175])
@@ -174,6 +191,20 @@ class LaunchPage(QWidget):
         bottom = QHBoxLayout()
         bottom.setContentsMargins(3, 2, 3, 3)
         bottom.setSpacing(6)
+        self.profile_menu = profile_menu
+        self.selection_menu_button = selection
+        self.mini_more = QToolButton()
+        self.mini_more.setText("Mehr")
+        self.mini_more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        more = QMenu(self.mini_more)
+        more.addAction("Leere Instanz …", self.empty_dialog)
+        more.addAction("Steam-Instanz …", lambda: self.empty_dialog(steam=True))
+        more.addAction("Fenster anordnen …", window.arrange_windows)
+        more.addAction("Startprofil speichern …", self.save_profile)
+        more.addAction("Startprofil laden", self.load_profile)
+        self.mini_more.setMenu(more)
+        self.mini_more.hide()
+        bottom.addWidget(self.mini_more)
         bottom.addWidget(self.profiles)
         bottom.addWidget(profile_menu)
         bottom.addWidget(selection)
@@ -198,6 +229,7 @@ class LaunchPage(QWidget):
             for group in self.window.store.query("SELECT * FROM groups ORDER BY position"):
                 self.group.addItem(group["name"], group["id"])
             self.group.setCurrentIndex(max(0, self.group.findData(selected)))
+        self.sync_mini_group()
         selected_profile = self.profiles.currentText()
         self.profiles.clear()
         for name in self.window.store.get("launch_profiles", {}):
@@ -210,6 +242,7 @@ class LaunchPage(QWidget):
     def set_folder(self, group):
         with QSignalBlocker(self.group):
             self.group.setCurrentIndex(max(0, self.group.findData(None if group == "ungrouped" else group)))
+        self.sync_mini_group()
         self.refresh()
 
     def refresh(self, *_):
@@ -372,6 +405,8 @@ class LaunchPage(QWidget):
         self.accounts.setCurrentItem(item)
         menu = QMenu(self)
         menu.addAction(desktop_icon("edit"), "Eigenschaften …", self.edit_current)
+        menu.addAction("Favorit umschalten", self.toggle_current_favorite)
+        menu.addAction("Account entfernen …", self.remove_current)
         menu.addAction("Zur Startauswahl hinzufügen", lambda: item.setCheckState(0, Qt.CheckState.Checked))
         menu.addAction("Aus Startauswahl entfernen", lambda: item.setCheckState(0, Qt.CheckState.Unchecked))
         menu.exec(self.accounts.viewport().mapToGlobal(pos))
@@ -513,6 +548,7 @@ class LaunchPage(QWidget):
         menu.addAction(
             "Originalzustand wiederherstellen", lambda: self.window.task(lambda: manager.restore([instance]))
         )
+        menu.addAction("Anmeldedaten eingeben …", self.confirm_instance_login)
         menu.exec(self.running.viewport().mapToGlobal(position))
 
     def change_instance_frame(self, instance, mode):
@@ -590,4 +626,70 @@ class LaunchPage(QWidget):
                 self.running.setCurrentItem(item)
         self.running.setToolTip(
             "Keine Instanz geöffnet." if not found else "Doppelklick fokussiert das Spielfenster."
+        )
+
+
+
+    def sync_mini_group(self):
+        with QSignalBlocker(self.mini_group):
+            self.mini_group.clear()
+            for index in range(self.group.count()):
+                self.mini_group.addItem(self.group.itemText(index), self.group.itemData(index))
+            self.mini_group.setCurrentIndex(self.group.currentIndex())
+
+
+    def set_compact(self, enabled):
+        self.mini_controls.setVisible(enabled)
+        self.mini_more.setVisible(enabled)
+        self.instance_tools.setVisible(not enabled)
+        self.profile_menu.setVisible(not enabled)
+        self.accounts.setColumnHidden(1, enabled)
+        self.accounts.setColumnHidden(4, enabled)
+        self.running.setColumnHidden(4, enabled)
+        self.splitter.setSizes([320, 95] if enabled else [365, 175])
+
+
+    def toggle_current_favorite(self):
+        account = self.current_account()
+        if account:
+            with self.window.store.transaction() as db:
+                db.execute("UPDATE accounts SET favorite=1-favorite WHERE id=?", (account["id"],))
+            self.window.refresh_accounts()
+
+
+    def remove_current(self):
+        account = self.current_account()
+        if account and QMessageBox.question(
+            self, "Account entfernen", "Diesen Account entfernen? Bisherige Sitzungen bleiben erhalten."
+        ) == QMessageBox.StandardButton.Yes:
+            self.window.store.delete_account(account["id"])
+            self.window.refresh_accounts()
+
+
+
+    def confirm_instance_login(self):
+        instance = self.current_instance()
+        if not instance:
+            return
+        account_id = instance.get("account_id")
+        if not account_id:
+            self.window.notice("Ordne dieser Instanz zuerst einen Account zu.")
+            return
+        if not self.window.ensure_unlocked():
+            return
+        if QMessageBox.question(
+            self, "Anmeldedaten eingeben",
+            "Ist im ausgewählten Spielfenster die leere Wizard101-Anmeldemaske sichtbar? "
+            "Nur dann bestätigen. Die Daten werden im zugeordneten Fenster eingegeben.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        credentials = self.window.store.credentials(self.window.vault, account_id)
+        if not credentials["username"].strip() or not credentials["password"]:
+            self.window.notice("Username und Passwort in den Account-Eigenschaften ergänzen.")
+            return
+        self.window.task(
+            lambda: backend.run_autologin(instance["hwnd"], instance["pid"], instance["created"], 2, credentials),
+            lambda warning: self.window.notice(warning or "Anmeldedaten eingegeben. Anmeldung im Spiel prüfen."),
         )

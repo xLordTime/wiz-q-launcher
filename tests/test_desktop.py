@@ -33,6 +33,7 @@ def desktop(profile, monkeypatch):
     for key in ("check_for_updates", "discord_rich_presence", "animations"):
         store.set(key, False)
     store.set("performance", "eco")
+    store.set("theme", "aero-explorer")
     # No game, network or global keyboard hooks are needed for navigation tests.
     monkeypatch.setattr(Window, "poll", lambda self: None)
     monkeypatch.setattr("wizq.app.Hotkeys", lambda *args: type("Keys", (), {"close": lambda self: None})())
@@ -721,3 +722,23 @@ def test_checkbox_and_unfocused_selection_are_rendered_in_every_theme(desktop):
         first.setCheckState(0, Qt.CheckState.Unchecked)
         assert first.text(1) == "—"
         assert not window.launch_page.launch_button.isEnabled()
+
+
+
+def test_mini_layout_and_settings_access(desktop):
+    window, app, *_ = desktop
+    window.store.set("theme", "mini")
+    window.apply_theme()
+    app.processEvents()
+    assert window.mini_header.isVisible()
+    assert window.navigation_tree.isHidden()
+    assert window.toolbar.isHidden()
+    assert window.launch_page.mini_controls.isVisible()
+    assert window.launch_page.accounts.isColumnHidden(1)
+    window.navigate(4)
+    app.processEvents()
+    assert window.settings_page.isVisible()
+    window.store.set("theme", "aero-explorer")
+    window.apply_theme()
+    assert window.mini_header.isHidden()
+    assert not window.navigation_tree.isHidden()

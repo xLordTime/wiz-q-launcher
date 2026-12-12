@@ -290,7 +290,7 @@ class Window(DesktopShell, QMainWindow):
         QApplication.setPalette(palette)
         QApplication.instance().setStyleSheet(stylesheet(self.theme, get(self.store, "font_size")))
         motion = (
-            get(self.store, "animations") and get(self.store, "performance") != "eco" and not self.safe_mode
+            get(self.store, "animations") and get(self.store, "performance") != "eco" and not self.safe_mode and self.theme.id != "mini"
         )
         if sys.platform == "win32":
             enabled = ctypes.c_int(1)
@@ -324,7 +324,7 @@ class Window(DesktopShell, QMainWindow):
         ):
             if key in changed:
                 visible = get(self.store, key)
-                widget.setVisible(visible)
+                widget.setVisible(visible and not getattr(self, "_mini_mode", False))
                 if key in self.actions:
                     self.actions[key].setChecked(visible)
         if "quicklaunch_default_count" in changed:
@@ -743,7 +743,7 @@ class Window(DesktopShell, QMainWindow):
         size = self.normalGeometry().size()
         if size.isValid():
             self.store.set("window_size", [size.width(), size.height()])
-        if get(self.store, "show_navigation_tree"):
+        if get(self.store, "show_navigation_tree") and not getattr(self, "_mini_mode", False):
             self.store.set("desktop_split", self.desktop_split.sizes())
         self.store.set("launch_split", self.launch_page.splitter.sizes())
         self.tray.hide()

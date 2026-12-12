@@ -154,7 +154,7 @@ class AccountDialog(QDialog):
         for widget in (self.user, self.password, self.visible_password):
             widget.setEnabled(True)
         help_text = (
-            "Username und Passwort können wie bei normalen Accounts verschlüsselt gespeichert werden. Steam meldet den aktuell in Steam angemeldeten Account an; die gespeicherten Daten werden nicht in das Steam-Spielfenster eingegeben."
+            "Username und Passwort können wie bei normalen Accounts verschlüsselt gespeichert werden. Steam nutzt die aktive Sitzung. Für die automatische Eingabe wähle nach dem Start im Instanzmenü „Anmeldedaten eingeben“, sobald die Anmeldemaske sichtbar ist."
             if steam
             else "Wiz Q speichert deine Zugangsdaten verschlüsselt und gibt sie beim Direktstart ein."
         )
@@ -445,7 +445,7 @@ ARTICLES = {
         "Unter **Einstellungen → Launcher & Regionen** hat jede Region eine eigene **Steam-Loginadresse**. "
         "Wiz Q aktiviert das mitgelieferte regionale Steam-Patchprofil. Verwende die Loginadresse "
         "des gewünschten Servers, wenn dein Konto zu einer anderen Spielwelt gehört.\n\n"
-        "Username und Passwort sind optional und werden wie bei normalen Accounts verschlüsselt gespeichert. Steam nutzt die aktive Steam-Sitzung. "
+        "Username und Passwort sind optional und werden wie bei normalen Accounts verschlüsselt gespeichert. Steam nutzt die aktive Steam-Sitzung. Im Instanzmenü kann die Eingabe gespeicherter Daten nach Sichtprüfung der Anmeldemaske ausgelöst werden. "
         "Steam- und Website-Konten sind bei KingsIsle getrennt. Für Figuren eines reinen Steam-Kontos "
         "benötigst du weiterhin die Steam-Anmeldung. [Wizard101-FAQ](https://eu.wizard101.com/game/help-faq)"
     ),

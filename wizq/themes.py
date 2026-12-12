@@ -316,6 +316,7 @@ BUILTINS = [
 ]
 # Preserve every existing theme ID; the three desktop presets are additional.
 DESKTOP_THEMES = [
+    Theme("mini", "Mini", "#171a20", "#20242c", "#2c323d", "#edf0f5", "#a9b2c2", "#92b9e8", "#344b65", 2, spacing=4),
     Theme(
         "aero-explorer",
         "Aero Explorer",
@@ -429,6 +430,13 @@ def stylesheet(t, size=9):
     primary_text = "#131922" if QColor(t.accent).lightnessF() > 0.55 else "#ffffff"
     radius = min(t.radius, 3)
     decoration = "QLabel#accountName { font-family: Georgia; }" if t.id == "arkaner-explorer" else ""
+    compact = """
+    QPushButton, QToolButton { padding: 2px 6px; min-height: 15px; }
+    QLineEdit, QComboBox, QSpinBox { padding: 2px 4px; }
+    QComboBox { padding-right: 20px; }
+    QListWidget::item, QTreeWidget::item { padding: 2px 4px; }
+    QHeaderView::section { padding: 3px 4px; }
+    """ if t.id == "mini" else ""
     return f"""
     QWidget {{ color: {t.text}; font-family: '{t.font}'; font-size: {size}pt; }}
     QMainWindow, QDialog, QWidget#desktopBackground, QWidget#settingsBody {{ background: {t.background}; }}
@@ -481,6 +489,7 @@ def stylesheet(t, size=9):
     QProgressBar {{ background: {t.elevated}; border: 1px solid {edge}; text-align: center; }}
     QProgressBar::chunk {{ background: {t.accent}; }}
     {decoration}
+    {compact}
     """
 
 

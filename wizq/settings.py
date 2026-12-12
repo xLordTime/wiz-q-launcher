@@ -157,8 +157,8 @@ SETTINGS = [
         "theme",
         "Darstellung",
         "Theme",
-        "aero-explorer",
-        "Drei klassische Desktop-Stile, 20 weitere Themes und eigene Designs. Das Theme verändert die Gestaltung, nicht die Bedienlogik.",
+        "mini",
+        "Mini ist die kompakte Standardoberfläche. Drei klassische Desktop-Stile, 20 weitere Themes und eigene Designs. Das Theme verändert die Gestaltung, nicht die Bedienlogik.",
     ),
     Setting(
         "performance",
