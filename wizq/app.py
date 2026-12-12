@@ -511,7 +511,7 @@ class Window(DesktopShell, QMainWindow):
                 result["pid"], result["created"], result["hwnd"], result["region"], result["account_id"]
             )
         if result["steam"]:
-            message = f"Steam-Direktstart · {result['login_endpoint']} · Im Spiel anmelden"
+            message = f"Steam-Direktstart · {result['login_endpoint']} · Aktive Steam-Sitzung; Anmeldung im Spiel prüfen"
         else:
             message = result["warning"] or (
                 "Client gestartet · Anmeldedaten eingegeben. Serveranmeldung im Spiel prüfen."

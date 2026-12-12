@@ -152,11 +152,9 @@ class AccountDialog(QDialog):
         self.region.setEnabled(not custom)
         steam = method.steam if method else selected is True
         for widget in (self.user, self.password, self.visible_password):
-            widget.setEnabled(not steam)
-        if steam:
-            self.visible_password.setChecked(False)
+            widget.setEnabled(True)
         help_text = (
-            "Öffnet den Spielclient mit der Steam-Loginadresse. Melde dich im Spielfenster an."
+            "Username und Passwort können wie bei normalen Accounts verschlüsselt gespeichert werden. Steam meldet den aktuell in Steam angemeldeten Account an; die gespeicherten Daten werden nicht in das Steam-Spielfenster eingegeben."
             if steam
             else "Wiz Q speichert deine Zugangsdaten verschlüsselt und gibt sie beim Direktstart ein."
         )
@@ -445,9 +443,9 @@ ARTICLES = {
         "**Datei → Steam-Direktstart …** und wähle die Region und Spielsprache. Wiz Q öffnet den "
         "Spielclient direkt aus dem gespeicherten Spielordner der Region.\n\n"
         "Unter **Einstellungen → Launcher & Regionen** hat jede Region eine eigene **Steam-Loginadresse**. "
-        "Für EU-Regionen ist die Vorgabe `login-en.eu.wizard101.com:12000`. Verwende die Loginadresse "
+        "Wiz Q aktiviert das mitgelieferte regionale Steam-Patchprofil. Verwende die Loginadresse "
         "des gewünschten Servers, wenn dein Konto zu einer anderen Spielwelt gehört.\n\n"
-        "Im Spiel meldest du dich mit einem Wizard101-Konto an, das der gewählte Server akzeptiert. "
+        "Username und Passwort sind optional und werden wie bei normalen Accounts verschlüsselt gespeichert. Steam nutzt die aktive Steam-Sitzung. "
         "Steam- und Website-Konten sind bei KingsIsle getrennt. Für Figuren eines reinen Steam-Kontos "
         "benötigst du weiterhin die Steam-Anmeldung. [Wizard101-FAQ](https://eu.wizard101.com/game/help-faq)"
     ),
@@ -456,7 +454,7 @@ ARTICLES = {
         "Öffne **Einstellungen → Launcher & Regionen → Startmethoden verwalten …** und klicke auf **Neu …**. "
         "Vergib einen Namen, wähle das EU- oder NA-Serverprofil und suche die `WizardGraphicalClient.exe` "
         "der gewünschten Installation aus. Der Startmodus bestimmt, ob Wiz Q den normalen Autologin "
-        "verwendet oder den Client mit der Steam-Loginadresse zur manuellen Anmeldung öffnet.\n\n"
+        "verwendet oder den Client mit der aktiven Steam-Sitzung öffnet.\n\n"
         "Wähle deine Methode unter **Account-Eigenschaften → Startmethode**. Du kannst sie mehreren Accounts "
         "zuweisen. Bei Cloud-Synchronisierung hinterlegst du die Clientdatei auf jedem PC einmal."
     ),

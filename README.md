@@ -1,5 +1,5 @@
 # Wiz Q Launcher 6
-**Version 6.0.5 for Windows, rebuilt with PySide6.**
+**Version 6.0.6 for Windows, rebuilt with PySide6.**
 
 A local Windows launcher for Wizard101: multi-account launch, groups and drag & drop, playtime, 3 desktop presets plus 20 themes, optional addons, Discord and a crash-resistant profile.
 
@@ -30,7 +30,7 @@ Press F6 three times at a startup master password prompt, or use **Einstellungen
 - Read-only import of the 5.5.1 encrypted formats and historical playtime totals.
 - PID + creation time session identity, heartbeat checkpoints and no offline credit after crashes.
 - Native game launch and automatic sign-in through the game window, without a required wizwalker installation.
-- Steam-Direktstart opens the game client directly using a separate login address per region and manual sign-in.
+- Steam-Direktstart activates the official regional patch profile, uses the active Steam session and supports optional encrypted account details. Close all clients in a shared installation before changing its patch profile. Original PatchConfig.xml files are backed up as .wizq-backup beside the originals; restore them with the game closed or verify files through Steam.
 - Multi-monitor window editor with drag/resize preview, layouts, borderless/custom client sizes, saved account templates and durable undo.
 - Independent server and game language for every launch; per-region defaults, one-off overrides and credential-free login diagnostics.
 - Discord RPC/yield-to-game and optional encrypted webhook.

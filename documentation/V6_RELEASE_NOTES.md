@@ -1,10 +1,9 @@
-## Wiz Q Launcher 6.0.5
+## Wiz Q Launcher 6.0.6
 
-- Steam-Direktstart prüft die aktive Steam-Sitzung, startet Steam bei Bedarf und wartet auf die Anmeldung.
-- Die App-ID 799960 wird im ausgewählten Clientordner vorbereitet; der Client startet mit dem Steam-Parameter.
-- Eigene Startmethoden, Serverprofile, Spielsprache und Cloud-Zuordnungen aus den vorherigen Betas bleiben erhalten.
+- Steam-DE-Direktstart: erfolgreich erprobte Startparameter und offizielle deutsche PatchConfig.
+- Regionale Steam-Profile, Originalbackups und Schutz vor Profilwechsel bei laufenden Clients.
+- NA-/EU-Ordner werden bei Steam-Bibliotheken unterschieden.
+- Username und Passwort sind auch bei Steam-Accounts optional eingebbar und verschlüsselt gespeichert. Die Anmeldung selbst nutzt die aktive Steam-Sitzung; keine erzwungene Passworteingabe.
 - Standard-Accounts und deren Autologin bleiben unverändert.
 
-Unter Einstellungen → Updates den Kanal Stable wählen. Die Windows-EXE und SHA-256-Prüfsumme werden durch die Release-Pipeline erzeugt.
-
-Hinweis: Der echte Steam-Login unter Windows und insbesondere EU-Server müssen noch praktisch validiert werden.
+DE wurde praktisch im separaten Testmodul validiert. Andere Regionen und die integrierte Windows-EXE benötigen noch praktische Prüfung. Bei einem Profilwechsel laufende Clients schließen.

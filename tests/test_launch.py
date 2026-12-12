@@ -74,7 +74,7 @@ def test_steam_account_starts_client_on_configured_server_without_credentials(
     assert result["account_id"] == ident and result["steam"]
     assert result["login_endpoint"] == "login-de.eu.wizard101.com:12000"
     assert calls == [(
-        [str(install / game_install.CLIENT), "-L", "login-de.eu.wizard101.com", "12000", "@LOCALE_PARAMETERS", "-A", "de", "-ST", "-P", "0", "-PT", "0"],
+        [str(install / game_install.CLIENT), "-ST", "-L", "login-de.eu.wizard101.com", "12000", "-A", "de"],
         {"cwd": install / "Bin"},
     )]
 
@@ -94,7 +94,7 @@ def test_empty_steam_and_standard_launch_use_independent_server_addresses(launch
     standard = backend.launch(store, vault, "de", language="us")
     assert not standard["steam"]
     assert calls == [
-        ([str(install / game_install.CLIENT), "-L", "login.example.test", "12345", "@LOCALE_PARAMETERS", "-ST", "-P", "0", "-PT", "0"], {"cwd": install / "Bin"}),
+        ([str(install / game_install.CLIENT), "-ST", "-L", "login.example.test", "12345"], {"cwd": install / "Bin"}),
         (str(install), "login-de.eu.wizard101.com:12000", "us"),
     ]
     assert get(store, "region_steam_address_us") == "login.us.wizard101.com:12000"
@@ -144,13 +144,9 @@ def test_custom_method_uses_exact_client_and_server_profile(launch_environment, 
     if steam:
         vault.lock()
     result = backend.launch(store, vault, other_region, account)
-    args = [str(client), "-L", host, "12000"]
-    if steam:
-        args += ["@LOCALE_PARAMETERS"]
+    args = [str(client), *(["-ST"] if steam else []), "-L", host, "12000"]
     if region == "de":
         args += ["-A", "de"]
-    if steam:
-        args += ["-ST", "-P", "0", "-PT", "0"]
     assert starts == [(args, {"cwd": client.parent})]
     assert result["account_id"] == ident and result["region"] == region
     assert result["launch_method_name"] == "Eigene Installation"
@@ -226,6 +222,7 @@ def launch_environment(profile, monkeypatch, tmp_path):
     store.set("region_install_de", str(install))
     monkeypatch.setattr(backend.sys, "platform", "win32")
     monkeypatch.setattr(backend, "prepare_steam", lambda *_: None)
+    monkeypatch.setattr(backend, "activate_profile", lambda *_: None)
     monkeypatch.setattr(backend.psutil, "Process", lambda pid: SimpleNamespace(create_time=lambda: 10.0))
     monkeypatch.setattr(backend, "alive", lambda pid, created: (pid, created) == (42, 10.0))
     monkeypatch.setattr(backend, "window_handles", lambda: [(123, 42), (999, 88)])

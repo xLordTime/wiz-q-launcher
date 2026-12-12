@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## v6.0.6
 
-- Match the observed Steam client launch arguments and use region-specific default Steam login endpoints. Existing custom addresses remain unchanged. Direct Steam authentication still requires real-client verification.
+- Activate official regional Steam patch profiles with backups and running-client conflict protection; distinguish NA and EU installations.
+- Use the verified German Steam launch arguments and active Steam authentication, without forced native login.
+- Allow optional encrypted username and password entry for Steam accounts.
 
 ## v6.0.5
 

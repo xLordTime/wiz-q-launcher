@@ -535,7 +535,7 @@ for code, title in REGIONS.items():
                 "region_steam_address_" + code,
                 "Launcher & Regionen",
                 f"{code.upper()} · Steam-Loginadresse",
-                "login.us.wizard101.com:12000" if code == "us" else f"login-{code}.eu.wizard101.com:12000",
+                "login.us.wizard101.com:12000" if code == "us" else f"login-{'en' if code == 'gb' else code}.eu.wizard101.com:12000",
                 "Host und optionaler Port für Steam-Direktstart. Ohne Portangabe wird 12000 verwendet.",
             ),
             Setting(
