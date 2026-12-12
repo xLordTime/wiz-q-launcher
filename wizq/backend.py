@@ -32,12 +32,16 @@ LOGIN_ERRORS = {
 }
 
 
-def launch_arguments(server, port, language):
+def launch_arguments(server, port, language, *, steam=False):
     if language not in GAME_LANGUAGES:
         raise ValueError("Unbekannte Spielsprache")
     args = ["-L", server, str(port)]
+    if steam:
+        args.append("@LOCALE_PARAMETERS")
     if language != "us":
         args += ["-A", language]
+    if steam:
+        args += ["-ST", "-P", "0", "-PT", "0"]
     return args
 
 
@@ -198,7 +202,7 @@ def launch(store, vault, region, account=None, language=None, *, steam=False):
         if native:
             pid = native.launch(str(path), f"{server}:{port}", language)
         else:
-            args = [str(exe), *(['-ST'] if steam else []), *launch_arguments(server, port, language)]
+            args = [str(exe), *launch_arguments(server, port, language, steam=steam)]
             pid = subprocess.Popen(args, cwd=exe.parent).pid
     except (OSError, RuntimeError) as exc:
         raise RuntimeError(f"Client konnte nicht gestartet werden · {exe}. {exc}") from None

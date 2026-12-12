@@ -72,9 +72,9 @@ def test_steam_account_starts_client_on_configured_server_without_credentials(
     monkeypatch.setattr(store, "credentials", lambda *_: pytest.fail("No credential access expected"))
     result = backend.launch(store, vault, "de", account, "de")
     assert result["account_id"] == ident and result["steam"]
-    assert result["login_endpoint"] == "login-en.eu.wizard101.com:12000"
+    assert result["login_endpoint"] == "login-de.eu.wizard101.com:12000"
     assert calls == [(
-        [str(install / game_install.CLIENT), "-ST", "-L", "login-en.eu.wizard101.com", "12000", "-A", "de"],
+        [str(install / game_install.CLIENT), "-L", "login-de.eu.wizard101.com", "12000", "@LOCALE_PARAMETERS", "-A", "de", "-ST", "-P", "0", "-PT", "0"],
         {"cwd": install / "Bin"},
     )]
 
@@ -94,7 +94,7 @@ def test_empty_steam_and_standard_launch_use_independent_server_addresses(launch
     standard = backend.launch(store, vault, "de", language="us")
     assert not standard["steam"]
     assert calls == [
-        ([str(install / game_install.CLIENT), "-ST", "-L", "login.example.test", "12345"], {"cwd": install / "Bin"}),
+        ([str(install / game_install.CLIENT), "-L", "login.example.test", "12345", "@LOCALE_PARAMETERS", "-ST", "-P", "0", "-PT", "0"], {"cwd": install / "Bin"}),
         (str(install), "login-de.eu.wizard101.com:12000", "us"),
     ]
     assert get(store, "region_steam_address_us") == "login.us.wizard101.com:12000"
@@ -114,7 +114,7 @@ def test_direct_launch_identifies_a_steam_library_before_starting(launch_environ
 @pytest.mark.parametrize(
     ("region", "steam", "host"),
     [
-        ("de", True, "login-en.eu.wizard101.com"),
+        ("de", True, "login-de.eu.wizard101.com"),
         ("de", False, "login-de.eu.wizard101.com"),
         ("us", True, "login.us.wizard101.com"),
         ("us", False, "login.us.wizard101.com"),
@@ -144,9 +144,13 @@ def test_custom_method_uses_exact_client_and_server_profile(launch_environment, 
     if steam:
         vault.lock()
     result = backend.launch(store, vault, other_region, account)
-    args = [str(client), *(["-ST"] if steam else []), "-L", host, "12000"]
+    args = [str(client), "-L", host, "12000"]
+    if steam:
+        args += ["@LOCALE_PARAMETERS"]
     if region == "de":
         args += ["-A", "de"]
+    if steam:
+        args += ["-ST", "-P", "0", "-PT", "0"]
     assert starts == [(args, {"cwd": client.parent})]
     assert result["account_id"] == ident and result["region"] == region
     assert result["launch_method_name"] == "Eigene Installation"

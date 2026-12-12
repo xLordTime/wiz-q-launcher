@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match the observed Steam client launch arguments and use region-specific default Steam login endpoints. Existing custom addresses remain unchanged. Direct Steam authentication still requires real-client verification.
+
 ## v6.0.5
 
 - Restore Steam direct launch with active Steam session detection, App ID setup and the `-ST` flag.
