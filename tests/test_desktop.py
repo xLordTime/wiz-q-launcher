@@ -413,7 +413,7 @@ def test_steam_account_can_be_saved_without_credentials_and_selected_with_locked
     dialog = AccountDialog(window)
     dialog.method.setCurrentIndex(dialog.method.findData(True))
     dialog.nick.setText("Steam Wizard")
-    assert not dialog.user.isEnabled() and not dialog.password.isEnabled()
+    assert dialog.user.isEnabled() and dialog.password.isEnabled()
     dialog.save()
     assert dialog.result() == QDialog.DialogCode.Accepted
     account = next(a for a in window.store.accounts() if a["steam"])
@@ -426,6 +426,27 @@ def test_steam_account_can_be_saved_without_credentials_and_selected_with_locked
     monkeypatch.setattr(window, "ensure_unlocked", lambda: pytest.fail("Steam does not unlock the vault"))
     window.launch_page.launch_selected()
     assert launched == [account]
+
+
+def test_steam_account_accepts_and_preserves_optional_credentials(desktop):
+    window, _, *_ = desktop
+    dialog = AccountDialog(window)
+    dialog.method.setCurrentIndex(dialog.method.findData(True))
+    dialog.nick.setText("Steam with credentials")
+    assert dialog.user.isEnabled() and dialog.password.isEnabled()
+    dialog.user.setText("synthetic-steam-user")
+    dialog.password.setText("synthetic-steam-password")
+    dialog.save()
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    account = next(a for a in window.store.accounts() if a["nickname"] == "Steam with credentials")
+    assert account["steam"]
+    assert window.store.credentials(window.vault, account["id"]) == {
+        "username": "synthetic-steam-user", "password": "synthetic-steam-password",
+    }
+    reopened = AccountDialog(window, account)
+    assert reopened.user.text() == "synthetic-steam-user"
+    assert reopened.password.text() == "synthetic-steam-password"
+    assert reopened.user.isEnabled() and reopened.password.isEnabled()
 
 
 def test_account_properties_create_and_assign_named_start_method(desktop, monkeypatch, tmp_path):
@@ -458,7 +479,7 @@ def test_account_properties_create_and_assign_named_start_method(desktop, monkey
     dialog.method.setCurrentIndex(dialog.method.findData(method_id))
     assert dialog.method.currentText() == "Steam NA auf A · US"
     assert dialog.region.currentData() == "us" and not dialog.region.isEnabled()
-    assert not dialog.password.isEnabled()
+    assert dialog.user.isEnabled() and dialog.password.isEnabled()
     dialog.method.setCurrentIndex(dialog.method.findData(False))
     assert dialog.region.currentData() == "de" and dialog.region.isEnabled()
     dialog.method.setCurrentIndex(dialog.method.findData(method_id))
