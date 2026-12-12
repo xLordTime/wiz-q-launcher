@@ -646,7 +646,9 @@ class LaunchPage(QWidget):
         self.accounts.setColumnHidden(1, enabled)
         self.accounts.setColumnHidden(4, enabled)
         self.running.setColumnHidden(4, enabled)
-        self.splitter.setSizes([320, 95] if enabled else [365, 175])
+        if getattr(self, "_compact", None) != enabled:
+            self.splitter.setSizes([320, 95] if enabled else [365, 175])
+        self._compact = enabled
 
 
     def toggle_current_favorite(self):
@@ -671,7 +673,8 @@ class LaunchPage(QWidget):
         instance = self.current_instance()
         if not instance:
             return
-        account_id = instance.get("account_id")
+        state = self.window.sessions.live.get((instance["pid"], instance["created"]), {})
+        account_id = state.get("account_id") or self.window.window_manager.account_for(instance)
         if not account_id:
             self.window.notice("Ordne dieser Instanz zuerst einen Account zu.")
             return

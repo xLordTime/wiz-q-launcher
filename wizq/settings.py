@@ -158,7 +158,7 @@ SETTINGS = [
         "Darstellung",
         "Theme",
         "mini",
-        "Mini ist die kompakte Standardoberfläche. Drei klassische Desktop-Stile, 20 weitere Themes und eigene Designs. Das Theme verändert die Gestaltung, nicht die Bedienlogik.",
+        "Mini ist die kompakte Standardoberfläche. Drei klassische Desktop-Stile, 20 weitere Themes und eigene Designs. Mini reduziert zusätzlich die Hauptnavigation; alle Funktionen bleiben erreichbar.",
     ),
     Setting(
         "performance",

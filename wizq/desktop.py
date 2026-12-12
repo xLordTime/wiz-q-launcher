@@ -508,6 +508,7 @@ class DesktopShell:
         self.launch_page.details.setVisible(not mini and get(self.store, "show_account_details"))
         self.launch_page.set_compact(mini)
         self.setMinimumSize(620, 420) if mini else self.setMinimumSize(900, 610)
+        self.stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored) if mini else self.stack.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         if previous != mini:
             if mini:
                 self.resize(720, 500)

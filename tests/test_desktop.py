@@ -742,3 +742,9 @@ def test_mini_layout_and_settings_access(desktop):
     window.apply_theme()
     assert window.mini_header.isHidden()
     assert not window.navigation_tree.isHidden()
+
+
+
+def test_mini_is_default_for_new_profile(profile):
+    _, store, _ = profile
+    assert get(store, "theme") == "mini"
