@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v6.0.5
+
+- Restore Steam direct launch with active Steam session detection, App ID setup and the `-ST` flag.
+- Preserve custom start methods, regional login endpoints and game language; includes previous 6.0.4 beta improvements.
+
 ## v6.0.4-beta.5
 
 - Create and manage named start methods with a Wizard101 executable, EU or North American server profile, and standard or Steam direct start. Assign them in account properties.

@@ -1,8 +1,10 @@
-## Wiz Q Launcher 6.0.4 Beta 5
+## Wiz Q Launcher 6.0.5
 
-- Unter **Einstellungen → Launcher & Regionen → Startmethoden verwalten …** eigene Methoden anlegen, bearbeiten und löschen. Wähle einen Namen, die gewünschte `WizardGraphicalClient.exe`, ein EU- oder NA-Serverprofil und den Startmodus **Direkt (Wiz Q)** oder **Steam-Direktstart**.
-- Unter **Account-Eigenschaften → Startmethode** kannst du eine Methode mehreren Accounts zuweisen. **Verwalten …** öffnet den Editor direkt aus dem Account-Dialog.
-- Die gewählte Clientdatei und das Serverprofil gelten für diesen Account. Bei einer fehlenden EXE zeigt der Launcher den betroffenen Pfad an.
-- Die Cloud-Synchronisierung übernimmt Startmethoden und Zuordnungen. Die Clientdatei kannst du auf jedem PC passend zu dessen Installation auswählen.
+- Steam-Direktstart prüft die aktive Steam-Sitzung, startet Steam bei Bedarf und wartet auf die Anmeldung.
+- Die App-ID 799960 wird im ausgewählten Clientordner vorbereitet; der Client startet mit dem Steam-Parameter.
+- Eigene Startmethoden, Serverprofile, Spielsprache und Cloud-Zuordnungen aus den vorherigen Betas bleiben erhalten.
+- Standard-Accounts und deren Autologin bleiben unverändert.
 
-Für das Q-Launcher-Update unter **Einstellungen → Updates** den Kanal **Beta** wählen und nach dem Download **Neustarten & anwenden** auswählen. Windows-EXE, Testanleitung und SHA-256-Prüfsumme stehen unter Assets.
+Unter Einstellungen → Updates den Kanal Stable wählen. Die Windows-EXE und SHA-256-Prüfsumme werden durch die Release-Pipeline erzeugt.
+
+Hinweis: Der echte Steam-Login unter Windows und insbesondere EU-Server müssen noch praktisch validiert werden.

@@ -1,5 +1,6 @@
-from wizq import steam_launch
 import pytest
+
+from wizq import steam_launch
 
 
 def test_prepares_selected_folder_and_preserves_correct_file(tmp_path, monkeypatch):
