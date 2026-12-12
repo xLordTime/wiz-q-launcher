@@ -1,5 +1,11 @@
 # Changelog
 
+## v6.0.7-beta.1
+
+- Use a shared Steam launch engine and restore the Windows DLL search directory for external processes in frozen builds.
+- Validate the running Steam process and wait for a signed-in session; retain regional patch profiles.
+- Experimental cold-start fix; real Windows verification pending.
+
 ## v6.0.6
 
 - Activate official regional Steam patch profiles with backups and running-client conflict protection; distinguish NA and EU installations.

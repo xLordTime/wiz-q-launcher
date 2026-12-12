@@ -15,8 +15,8 @@ import psutil
 from .game_install import CLIENT, PATCHER, install_folder, is_steam_install
 from .launch_methods import LAUNCH_METHOD_PATH_PREFIX, client_path, launch_method
 from .settings import GAME_LANGUAGES, game_language, get, login_endpoint
-from .steam_launch import prepare_steam
-from .steam_profiles import LOCK, activate_profile, steam_client
+from .steam_launch import prepare_steam, start_client, steam_arguments
+from .steam_profiles import activate_profile, steam_client
 
 PROCESS_NAME = CLIENT.name.casefold()
 GAME_FOLDERS = "Einstellungen → Launcher & Regionen"
@@ -36,7 +36,9 @@ LOGIN_ERRORS = {
 def launch_arguments(server, port, language, *, steam=False):
     if language not in GAME_LANGUAGES:
         raise ValueError("Unbekannte Spielsprache")
-    args = ["-ST", "-L", server, str(port)] if steam else ["-L", server, str(port)]
+    if steam:
+        return steam_arguments(server, port, language)
+    args = ["-L", server, str(port)]
     if language != "us":
         args += ["-A", language]
     return args
@@ -195,11 +197,8 @@ def launch(store, vault, region, account=None, language=None, *, steam=False):
         if not exe.is_file():
             raise ValueError(missing)
         if steam:
-            with LOCK:
-                prepare_steam(exe.parent)
-                activate_profile(exe, region, language)
-                args = [str(exe), *launch_arguments(server, port, language, steam=True)]
-                pid = subprocess.Popen(args, cwd=exe.parent).pid
+            pid = start_client(exe, server, port, language, region,
+                               prepare=prepare_steam, activate=activate_profile).pid
         else:
             native = native_module() if path else None
             if native:

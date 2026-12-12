@@ -6,13 +6,12 @@ Source: Deimos-Wizard101/wizlaunch at 99194d7d053b011f2db36bcc2d2bf6635acb7d7e.
 """
 import argparse
 import getpass
-import subprocess
 import sys
 import time
 from pathlib import Path
 
 from wizq import backend
-from wizq.steam_launch import prepare_steam
+from wizq.steam_launch import start_client, steam_arguments
 
 HOST = "login-de.eu.wizard101.com"
 PORT = "12000"
@@ -33,13 +32,12 @@ def launch_de(client, *, language=False, login=False):
         credentials = (input("Wizard101-Benutzername: "), getpass.getpass("Wizard101-Passwort: "))
         if not all(credentials):
             raise ValueError("Keine leeren Zugangsdaten verwenden.")
-    prepare_steam(client.parent)
-    args = [str(client), "-ST", "-L", HOST, PORT]
-    if language:
-        args += ["-A", "de"]
+    locale = "de" if language else "us"
+    args = [str(client), *steam_arguments(HOST, PORT, locale)]
     print("Startparameter:", args, flush=True)
     before = set(backend.window_handles())
-    process = subprocess.Popen(args, cwd=client.parent)
+    process = start_client(client, HOST, PORT, locale, "de",
+                           activate=None if language else lambda *_: None)
     print("Gestartete PID:", process.pid, flush=True)
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:

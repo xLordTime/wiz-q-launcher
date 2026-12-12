@@ -1,9 +1,5 @@
-## Wiz Q Launcher 6.0.6
+## Wiz Q Launcher 6.0.7-beta.1
 
-- Steam-DE-Direktstart: erfolgreich erprobte Startparameter und offizielle deutsche PatchConfig.
-- Regionale Steam-Profile, Originalbackups und Schutz vor Profilwechsel bei laufenden Clients.
-- NA-/EU-Ordner werden bei Steam-Bibliotheken unterschieden.
-- Username und Passwort sind auch bei Steam-Accounts optional eingebbar und verschlüsselt gespeichert. Die Anmeldung selbst nutzt die aktive Steam-Sitzung; keine erzwungene Passworteingabe.
-- Standard-Accounts und deren Autologin bleiben unverändert.
+Experimenteller Steam-Cold-Start-Fix: gemeinsame Startfunktion für Testskript und EXE, bereinigte DLL-Suchpfade für externe Windows-Prozesse, echte Steam-Prozessprüfung und Wartezeit nach Steam-Anmeldung. Regionale PatchConfig und verschlüsselte Accountdaten bleiben erhalten. Steam-Autologin mit gespeicherten Passwörtern wird nicht erzwungen.
 
-DE wurde praktisch im separaten Testmodul validiert. Andere Regionen und die integrierte Windows-EXE benötigen noch praktische Prüfung. Bei einem Profilwechsel laufende Clients schließen.
+Bitte mit geschlossenem Steam, frisch gestartetem Steam und laufendem Wizard101 testen. Die tatsächliche Fehlerursache und der Fix sind im realen Windows-Spiel noch nicht bestätigt. Beta-Kanal unter Einstellungen → Updates auswählen.
