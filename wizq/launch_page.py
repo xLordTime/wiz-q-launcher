@@ -768,8 +768,9 @@ class LaunchPage(QWidget):
             return
 
         def capture():
-            from .login_mask import capture_fingerprint
             import time
+
+            from .login_mask import capture_fingerprint
 
             if not self.window.window_manager.api.valid(instance):
                 raise ValueError("Spielclient nicht mehr verfügbar.")
