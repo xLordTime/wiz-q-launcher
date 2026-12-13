@@ -446,7 +446,7 @@ ARTICLES = {
         "Unter **Einstellungen → Launcher & Regionen** hat jede Region eine eigene **Steam-Loginadresse**. "
         "Wiz Q aktiviert das mitgelieferte regionale Steam-Patchprofil. Verwende die Loginadresse "
         "des gewünschten Servers, wenn dein Konto zu einer anderen Spielwelt gehört.\n\n"
-        "Optional: unter Launcher & Regionen die automatische Steam-Eingabe mit Maskenprüfung aktivieren. Bei nicht erkennbaren Windows-Anmeldefeldern wird die Eingabe ausgelassen; die bestätigte Eingabe bleibt verfügbar.\n\n"
+        "Optional: unter Launcher & Regionen die automatische Steam-Eingabe mit Maskenprüfung aktivieren. Bei grafischen Loginmasken kann über das Instanzmenü eine leere Maske als lokale Referenz gespeichert werden. Nur ein exakter Bild-Fingerabdruck im Vordergrund wird akzeptiert. Bei unbekannter Maske keine Eingabe; die bestätigte Eingabe bleibt verfügbar.\n\n"
         "Username und Passwort sind optional und werden wie bei normalen Accounts verschlüsselt gespeichert. Steam nutzt die aktive Steam-Sitzung. Im Instanzmenü kann die Eingabe gespeicherter Daten nach Sichtprüfung der Anmeldemaske ausgelöst werden. "
         "Steam- und Website-Konten sind bei KingsIsle getrennt. Für Figuren eines reinen Steam-Kontos "
         "benötigst du weiterhin die Steam-Anmeldung. [Wizard101-FAQ](https://eu.wizard101.com/game/help-faq)"

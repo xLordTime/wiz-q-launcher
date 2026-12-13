@@ -233,15 +233,33 @@ def launch(store, vault, region, account=None, language=None, *, steam=False, pr
         )
     report("Spielfenster eindeutig zugeordnet")
     warning = None
-    if account and (not steam or (get(store, "steam_autologin") and vault.key is not None)):
+    steam_auto = steam and get(store, "steam_autologin")
+    if steam:
+        report("Steam-Autologin: " + ("aktiviert" if steam_auto else "deaktiviert"))
+        report("Steam-Autologin: Tresor " + ("entsperrt" if vault.key is not None else "gesperrt"))
+        if not account:
+            report("Steam-Autologin: keine Accountzuordnung")
+        elif steam_auto and vault.key is None:
+            warning = "Steam-Autologin: Tresor gesperrt; keine Daten eingegeben."
+            report(warning)
+    if account and (not steam or (steam_auto and vault.key is not None)):
         credentials = store.credentials(vault, account["id"])
-        if credentials["username"].strip() and credentials["password"]:
+        available = bool(credentials["username"].strip() and credentials["password"])
+        report("Autologin: Zugangsdaten " + ("vorhanden" if available else "fehlen"))
+        if available:
             if not alive(pid, created):
                 raise RuntimeError(exited)
-            report("Autologin: Initialisierung und Eingabe")
+            report("Autologin: warte auf Anmeldemaske" if steam else "Autologin: Initialisierung und Eingabe")
+            options = {}
+            if steam:
+                options = {"verify_mask": True, "references": store.get("steam_login_references", [])}
             warning = run_autologin(
-                hwnd, pid, created, get(store, "login_ready_timeout"), credentials, **({"verify_mask": True} if steam else {})
+                hwnd, pid, created, get(store, "login_ready_timeout"), credentials, **options
             )
+            if warning:
+                report("Autologin: " + ("Anmeldemaske nicht erkannt; keine Eingabe" if "[mask_unknown]" in warning else "Eingabe nicht bestätigt"))
+            else:
+                report("Autologin: Anmeldedaten eingegeben; Serveranmeldung im Spiel prüfen")
         elif not steam:
             warning = (
                 "Autologin · Ergänze die Zugangsdaten in den Account-Eigenschaften. "
@@ -266,10 +284,11 @@ def launch(store, vault, region, account=None, language=None, *, steam=False, pr
     }
 
 
-def run_autologin(hwnd, pid, created, ready_timeout, credentials, *, verify_mask=False):
+def run_autologin(hwnd, pid, created, ready_timeout, credentials, *, verify_mask=False, references=None):
     payload = {"hwnd": hwnd, "pid": pid, "created": created, "ready_timeout": ready_timeout, **credentials}
     if verify_mask:
         payload["verify_mask"] = True
+        payload["references"] = references or []
     command = (
         [sys.executable, "--login-worker"]
         if getattr(sys, "frozen", False)
@@ -325,7 +344,7 @@ def login_worker():
         if payload.get("verify_mask"):
             from .login_mask import wait_for_login_mask
 
-            if not wait_for_login_mask(hwnd, pid, valid):
+            if not wait_for_login_mask(hwnd, pid, valid, references=payload.get("references", [])):
                 return fail("mask_unknown")
             if not valid():
                 return fail("identity", 2)

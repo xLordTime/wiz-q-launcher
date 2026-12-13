@@ -1,6 +1,7 @@
-# 6.0.7-beta.5
+# 6.0.7-beta.6
 
-- Versionsbezogener EXE-Dateiname beim Auto-Update mit bestehender SHA256-Prüfung, Datensicherung und Rollback. Die Umbenennung greift bei Updates, die von Beta 5 oder neuer ausgeführt werden. Alte Verknüpfungen müssen ggf. angepasst werden.
-- Steam-Autologin prüft vor der Eingabe erkennbare native Windows-Anmeldefelder (sichtbares leeres Username-Feld und Passwortfeld, Fokus im Username-Feld). Bei unbekannten oder gerenderten Spielfeldern wird keine Eingabe ausgelöst. Bestätigte manuelle Eingabe bleibt verfügbar.
-- Windows-Smoke-Test für neuen Dateinamen und Rollback-Regressionstest ergänzt.
-- Echte Wizard101-Maskenerkennung muss noch am Spiel geprüft werden. Keine Stable-Freigabe vor dieser Prüfung.
+- Steam-Autologin: detaillierte Diagnose für Einstellung, Tresor, vorhandene Zugangsdaten und Ergebnis. Keine Zugangsdaten im Log.
+- Bei aktiviertem Steam-Autologin wird der Tresor vor dem Start entsperrt.
+- Optionale lokale Kalibrierung der leeren grafischen Loginmaske über das Instanzmenü. Nur exakte Fingerabdrücke sichtbarer Vordergrundfenster werden erkannt; keine Screenshots gespeichert. Animationen, Größenänderungen und nicht erfassbare DirectX-Flächen können die Erkennung verhindern. Bei unbekannter Maske keine Eingabe.
+- Bestehende bestätigte Eingabe und Steam-Startlogik unverändert.
+- Praktischer Windows-/Spieltest erforderlich.

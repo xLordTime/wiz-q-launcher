@@ -423,3 +423,23 @@ def test_legacy_steam_de_endpoint_uses_regional_default(profile, old):
     assert login_endpoint(store, "de", steam=True) == ("login-de.eu.wizard101.com", 12000)
     store.set("region_steam_address_de", "login.example.test:12008")
     assert login_endpoint(store, "de", steam=True) == ("login.example.test", 12008)
+
+
+
+def test_steam_autologin_reports_disabled_and_enabled(launch_environment, monkeypatch):
+    store, vault, _ = launch_environment
+    store.save_account(vault, "Steam", "synthetic-user", "synthetic-password", "de", steam=True)
+    account = store.accounts()[0]
+    monkeypatch.setattr(backend.subprocess, "Popen", lambda *a, **kw: SimpleNamespace(pid=42))
+    monkeypatch.setattr(backend, "set_title", lambda *_: None)
+    calls = []
+    monkeypatch.setattr(backend, "run_autologin", lambda *a, **kw: calls.append(kw))
+    stages = []
+    backend.launch(store, vault, "de", account, progress=stages.append)
+    assert "Steam-Autologin: deaktiviert" in stages
+    assert not calls
+    store.set("steam_autologin", True)
+    backend.launch(store, vault, "de", account, progress=stages.append)
+    assert "Autologin: Zugangsdaten vorhanden" in stages
+    assert calls == [{"verify_mask": True, "references": []}]
+    assert not any("synthetic-" in stage for stage in stages)

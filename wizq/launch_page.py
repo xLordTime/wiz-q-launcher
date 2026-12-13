@@ -424,7 +424,8 @@ class LaunchPage(QWidget):
             self.window.notice("Mindestens einen Account ankreuzen oder eine leere Instanz öffnen.")
             return
         accounts = [a for a in self.window.store.accounts() if a["id"] in ids]
-        if accounts and (all(account.get("steam") for account in accounts) or self.window.ensure_unlocked()):
+        requires_vault = get(self.window.store, "steam_autologin") or any(not a.get("steam") for a in accounts)
+        if accounts and (not requires_vault or self.window.ensure_unlocked()):
             self.window.store.set("last_launch_selection", ids)
             language = self.game_language.currentData()
             if language is None:
@@ -556,6 +557,7 @@ class LaunchPage(QWidget):
             "Originalzustand wiederherstellen", lambda: self.window.task(lambda: manager.restore([instance]))
         )
         menu.addAction("Anmeldedaten eingeben …", self.confirm_instance_login)
+        menu.addAction("Leere Loginmaske als Referenz speichern …", self.calibrate_login_mask)
         menu.exec(self.running.viewport().mapToGlobal(position))
 
     def change_instance_frame(self, instance, mode):
@@ -751,3 +753,38 @@ class LaunchPage(QWidget):
     def toggle_column(self, tree, name, col, visible):
         tree.setColumnHidden(col, not visible)
         self.save_columns(tree, name)
+
+
+
+    def calibrate_login_mask(self):
+        instance = self.current_instance()
+        if QMessageBox.question(
+            self, "Loginmaske kalibrieren",
+            "Ist die leere Wizard101-Anmeldemaske sichtbar, ohne Zugangsdaten? "
+            "Das Spielfenster wird fokussiert. Nur ein lokaler Bild-Fingerabdruck wird gespeichert.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+
+        def capture():
+            from .login_mask import capture_fingerprint
+            import time
+
+            if not self.window.window_manager.api.valid(instance):
+                raise ValueError("Spielclient nicht mehr verfügbar.")
+            backend.focus(instance["hwnd"])
+            time.sleep(0.7)
+            if not self.window.window_manager.api.valid(instance):
+                raise ValueError("Spielclient nicht mehr verfügbar.")
+            value = capture_fingerprint(instance["hwnd"], instance["pid"])
+            if not value:
+                raise ValueError("Loginmaske konnte nicht erfasst werden. Fenster sichtbar und im Vordergrund lassen.")
+            return value
+
+        def saved(value):
+            values = self.window.store.get("steam_login_references", [])
+            self.window.store.set("steam_login_references", list(dict.fromkeys([*values, value]))[-12:])
+            self.window.notice("Loginmasken-Referenz gespeichert. Automatische Eingabe unter Einstellungen aktivieren.")
+
+        self.window.task(capture, saved)

@@ -1,5 +1,10 @@
 # Changelog
 
+## v6.0.7-beta.6
+
+- Detailed Steam autologin diagnostics and vault unlock when enabled.
+- Optional locally confirmed exact-image login mask fingerprint; fail closed on unknown masks.
+
 ## v6.0.7-beta.5
 
 - Versioned updater destination with rollback and frozen smoke test.

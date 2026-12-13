@@ -748,3 +748,20 @@ def test_mini_layout_and_settings_access(desktop):
 def test_mini_is_default_for_new_profile(profile):
     _, store, _ = profile
     assert get(store, "theme") == "mini"
+
+
+
+def test_enabled_steam_autologin_requests_vault_unlock(desktop, monkeypatch):
+    window, _, *_ = desktop
+    ident = window.store.save_account(window.vault, "Steam", "user", "password", "de", steam=True)
+    window.store.set("steam_autologin", True)
+    window.refresh_accounts()
+    window.launch_page.select_none()
+    item = next(i for i in window.launch_page.items() if i.data(0, Qt.ItemDataRole.UserRole) == ident)
+    item.setCheckState(0, Qt.CheckState.Checked)
+    window.vault.lock()
+    requests = []
+    monkeypatch.setattr(window, "ensure_unlocked", lambda: requests.append(True) or False)
+    monkeypatch.setattr(window, "launch_accounts", lambda *_: pytest.fail("Cancelled unlock"))
+    window.launch_page.launch_selected()
+    assert requests == [True]
