@@ -274,7 +274,7 @@ SETTINGS = [
         "Launcher & Regionen",
         "Steam · Automatische Eingabe (mit Maskenprüfung)",
         False,
-        "Prüft native Anmeldefelder oder eine lokal bestätigte, exakt passende Loginmasken-Referenz. Bei unbekannter Maske keine Eingabe. Referenz über das Instanzmenü speichern.",
+        "Prüft native Anmeldefelder oder eine lokal bestätigte Loginmasken-Referenz mit strenger räumlicher Farbübereinstimmung. Das Spielfenster wird für die Bilderkennung fokussiert. Bei unbekannter Maske keine Eingabe. Referenz über das Instanzmenü speichern.",
         local=True,
     ),
     Setting(

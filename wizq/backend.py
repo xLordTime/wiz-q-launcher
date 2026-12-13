@@ -252,7 +252,9 @@ def launch(store, vault, region, account=None, language=None, *, steam=False, pr
             report("Autologin: warte auf Anmeldemaske" if steam else "Autologin: Initialisierung und Eingabe")
             options = {}
             if steam:
-                options = {"verify_mask": True, "references": store.get("steam_login_references", [])}
+                references = store.get("steam_login_references", [])
+                report(f"Steam-Autologin: {len(references)} lokale Maskenreferenz(en)")
+                options = {"verify_mask": True, "references": references}
             warning = run_autologin(
                 hwnd, pid, created, get(store, "login_ready_timeout"), credentials, **options
             )
@@ -260,7 +262,7 @@ def launch(store, vault, region, account=None, language=None, *, steam=False, pr
                 report("Autologin: " + ("Anmeldemaske nicht erkannt; keine Eingabe" if "[mask_unknown]" in warning else "Eingabe nicht bestätigt"))
             else:
                 report("Autologin: Anmeldedaten eingegeben; Serveranmeldung im Spiel prüfen")
-        elif not steam:
+        elif not steam or steam_auto:
             warning = (
                 "Autologin · Ergänze die Zugangsdaten in den Account-Eigenschaften. "
                 "Das Fenster bleibt für die manuelle Anmeldung offen."
@@ -300,7 +302,7 @@ def run_autologin(hwnd, pid, created, ready_timeout, credentials, *, verify_mask
             input=json.dumps(payload),
             text=True,
             capture_output=True,
-            timeout=ready_timeout + (40 if verify_mask else 20),
+            timeout=ready_timeout + (55 if verify_mask else 20),
             creationflags=0x08000000,
             encoding="utf-8",
         )
@@ -344,7 +346,10 @@ def login_worker():
         if payload.get("verify_mask"):
             from .login_mask import wait_for_login_mask
 
-            if not wait_for_login_mask(hwnd, pid, valid, references=payload.get("references", [])):
+            references = payload.get("references", [])
+            if references and valid():
+                focus(hwnd)
+            if not wait_for_login_mask(hwnd, pid, valid, timeout=30, references=references):
                 return fail("mask_unknown")
             if not valid():
                 return fail("identity", 2)

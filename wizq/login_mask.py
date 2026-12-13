@@ -1,7 +1,6 @@
 """Conservative native Windows login control detection. No screenshots or secrets."""
 
 import ctypes
-import hashlib
 import time
 from ctypes import wintypes
 
@@ -72,7 +71,7 @@ def wait_for_login_mask(hwnd, pid, valid, timeout=15, references=None):
             visible = login_mask_visible(hwnd, pid)
             if not visible and references:
                 fingerprint = capture_fingerprint(hwnd, pid)
-                visible = bool(fingerprint and fingerprint in references)
+                visible = matches_reference(fingerprint, references)
         except (OSError, ValueError, AttributeError):
             return False
         consecutive = consecutive + 1 if visible else 0
@@ -84,7 +83,7 @@ def wait_for_login_mask(hwnd, pid, valid, timeout=15, references=None):
 
 
 def capture_fingerprint(hwnd, pid):
-    """Fingerprint a visible foreground client. Exact match only, no stored screenshot."""
+    """Fingerprint a visible foreground client; store quantized block statistics, not screenshots."""
     user = ctypes.WinDLL("user32", use_last_error=True)
     gdi = ctypes.WinDLL("gdi32", use_last_error=True)
     user.GetForegroundWindow.restype = wintypes.HWND
@@ -148,7 +147,7 @@ def capture_fingerprint(hwnd, pid):
         rgb = raw[0::4] + raw[1::4] + raw[2::4]
         if len(set(rgb[::97])) < 16 or user.GetForegroundWindow() != hwnd:
             return None
-        return f"{width}x{height}:" + hashlib.sha256(rgb).hexdigest()
+        return block_signature(raw, width, height)
     finally:
         if old:
             gdi.SelectObject(memory, old)
@@ -157,3 +156,55 @@ def capture_fingerprint(hwnd, pid):
         if memory:
             gdi.DeleteDC(memory)
         user.ReleaseDC(hwnd, dc)
+
+
+def block_signature(raw, width, height):
+    """Spatial color signature: 24x18 tiles, each sampled on a regular 5x5 grid."""
+    values = bytearray()
+    for y in range(18):
+        for x in range(24):
+            channels = [0, 0, 0]
+            for sy in range(5):
+                for sx in range(5):
+                    px = min(width - 1, (x * 10 + sx * 2 + 1) * width // 240)
+                    py = min(height - 1, (y * 10 + sy * 2 + 1) * height // 180)
+                    offset = (py * width + px) * 4
+                    for c in range(3):
+                        channels[c] += raw[offset + c]
+            values.extend(round(value / 25) for value in channels)
+    return "tiles2:" + values.hex()
+
+
+def matches_reference(current, references):
+    if not current:
+        return False
+    if current in references:
+        return True
+    if not current.startswith("tiles2:"):
+        return False
+    try:
+        actual = bytes.fromhex(current[7:])
+    except ValueError:
+        return False
+    if len(actual) != 24 * 18 * 3:
+        return False
+    for reference in references:
+        if not isinstance(reference, str) or not reference.startswith("tiles2:"):
+            continue
+        try:
+            expected = bytes.fromhex(reference[7:])
+        except ValueError:
+            continue
+        if len(expected) != len(actual):
+            continue
+        differences = [max(abs(actual[i + c] - expected[i + c]) for c in range(3))
+                       for i in range(0, len(actual), 3)]
+        # Almost all tiles must match. The central area is stricter, as it
+        # normally contains the login controls. Unknown screens fail closed.
+        center = [differences[y * 24 + x] for y in range(5, 13) for x in range(6, 18)]
+        if (sum(differences) / len(differences) <= 5
+                and sum(d <= 12 for d in differences) >= 424
+                and max(center) <= 15
+                and sum(center) / len(center) <= 4):
+            return True
+    return False

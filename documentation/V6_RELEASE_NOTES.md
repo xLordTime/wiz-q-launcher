@@ -1,7 +1,7 @@
-# 6.0.7-beta.6
+# 6.0.7-beta.7
 
-- Steam-Autologin: detaillierte Diagnose für Einstellung, Tresor, vorhandene Zugangsdaten und Ergebnis. Keine Zugangsdaten im Log.
-- Bei aktiviertem Steam-Autologin wird der Tresor vor dem Start entsperrt.
-- Optionale lokale Kalibrierung der leeren grafischen Loginmaske über das Instanzmenü. Nur exakte Fingerabdrücke sichtbarer Vordergrundfenster werden erkannt; keine Screenshots gespeichert. Animationen, Größenänderungen und nicht erfassbare DirectX-Flächen können die Erkennung verhindern. Bei unbekannter Maske keine Eingabe.
-- Bestehende bestätigte Eingabe und Steam-Startlogik unverändert.
-- Praktischer Windows-/Spieltest erforderlich.
+- Steam-Autologin: new locally calibrated spatial color signature tolerates small rendering variations; strict matching and two consecutive positive observations remain required.
+- Calibration enables Steam autologin automatically after explicit confirmation.
+- The worker attempts to focus the verified game window for calibrated visual detection; longer mask detection timeout and more diagnostics.
+- Recalibrate previous exact-hash references. Real Wizard101 rendering and multi-instance operation still require Windows tests. Unknown masks remain manual.
+- No changes to the Steam launch route or updater.

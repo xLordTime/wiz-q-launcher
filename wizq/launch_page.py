@@ -761,7 +761,7 @@ class LaunchPage(QWidget):
         if QMessageBox.question(
             self, "Loginmaske kalibrieren",
             "Ist die leere Wizard101-Anmeldemaske sichtbar, ohne Zugangsdaten? "
-            "Das Spielfenster wird fokussiert. Nur ein lokaler Bild-Fingerabdruck wird gespeichert.",
+            "Das Spielfenster wird fokussiert. Ein lokaler Bild-Fingerabdruck wird gespeichert und Steam-Autologin aktiviert.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         ) != QMessageBox.StandardButton.Yes:
@@ -786,6 +786,7 @@ class LaunchPage(QWidget):
         def saved(value):
             values = self.window.store.get("steam_login_references", [])
             self.window.store.set("steam_login_references", list(dict.fromkeys([*values, value]))[-12:])
-            self.window.notice("Loginmasken-Referenz gespeichert. Automatische Eingabe unter Einstellungen aktivieren.")
+            self.window.store.set("steam_autologin", True)
+            self.window.notice("Loginmasken-Referenz gespeichert. Steam-Autologin aktiviert.")
 
         self.window.task(capture, saved)
