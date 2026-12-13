@@ -82,6 +82,7 @@ def main():
         snapshot = store.backup(paths.directory("updates") / "rollback")
         store.close()
         target = root / "Wiz Q Launcher.exe"
+        destination = root / f"WizQLauncher-v{__version__}.exe"
         source = paths.directory("updates") / "new.exe"
         helper = paths.directory("updates") / "relay.exe"
         for path in (target, source, helper):
@@ -103,6 +104,7 @@ def main():
             {
                 "state": "ready",
                 "target": str(target),
+                "destination": str(destination),
                 "source": str(source),
                 "sha256": digest(source),
                 "pid": child.pid,
@@ -125,7 +127,8 @@ def main():
         assert relay.returncode == 0, info
         assert info["state"] == "healthy", info
         assert target.with_suffix(".previous.exe").exists()
-        assert digest(target) == digest(source)
+        assert digest(destination) == digest(source)
+        assert not target.exists()
         store = Store(paths.database)
         try:
             vault = Vault(store)

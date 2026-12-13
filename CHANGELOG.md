@@ -1,5 +1,10 @@
 # Changelog
 
+## v6.0.7-beta.5
+
+- Versioned updater destination with rollback and frozen smoke test.
+- Conservative native login control detection for opt-in Steam autologin; fail closed when unknown.
+
 ## v6.0.7-beta.4
 
 - Fix Mini rendering assertions, configurable columns, compact window and pin toggle.

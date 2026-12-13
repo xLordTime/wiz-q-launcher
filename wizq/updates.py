@@ -135,11 +135,14 @@ def prepare_apply(paths, store, source, info):
     updates = paths.directory("updates").resolve()
     if source.parent != updates or digest(source) != info["sha256"]:
         raise ValueError("Das bereitgestellte Update wurde verändert")
+    target = Path(sys.executable).resolve()
+    destination = versioned_destination(target, info)
+    if destination != target and destination.exists():
+        raise ValueError("Die neue EXE existiert bereits. Verschiebe sie vor dem Update.")
     snapshot = store.backup(updates / "rollback", keep=3)
     ident = uuid.uuid4().hex
     helper = updates / ("helper-" + ident + ".exe")
     shutil.copy2(sys.executable, helper)
-    target = Path(sys.executable).resolve()
     if shutil.disk_usage(target.parent).free < target.stat().st_size + info["size"] + 32 * 1024 * 1024:
         raise OSError("Zu wenig Speicher im Ordner der Launcher-EXE")
     job = updates / ("job-" + ident + ".json")
@@ -155,6 +158,7 @@ def prepare_apply(paths, store, source, info):
         {
             "state": "ready",
             "target": str(target),
+            "destination": str(destination),
             "source": str(source),
             "sha256": info["sha256"],
             "pid": os.getpid(),
@@ -168,6 +172,15 @@ def prepare_apply(paths, store, source, info):
         [str(helper), "--apply-update", str(job)], creationflags=0x00000008 | 0x00000200, close_fds=True
     )
     return job
+
+
+def versioned_destination(target, info):
+    name = Path(urlparse(info["url"]).path).name
+    if not name.startswith("WizQLauncher-v") or not name.endswith(".exe"):
+        raise ValueError("Ungültiger Release-Dateiname")
+    if Version(name.removeprefix("WizQLauncher-v").removesuffix(".exe")) != Version(info["version"]):
+        raise ValueError("Release-Dateiname passt nicht zur Version")
+    return Path(target).with_name(name)
 
 
 def same_process(pid, created):
@@ -200,6 +213,12 @@ def load_job(job):
         raise ValueError("Updateauftrag außerhalb des Updateordners")
     if Path(info["target"]).suffix.lower() != ".exe":
         raise ValueError("Ungültiges Updateziel")
+    destination = Path(info.get("destination", info["target"]))
+    target = Path(info["target"])
+    if destination != target:
+        if destination.parent.resolve() != target.parent.resolve() or not destination.name.startswith("WizQLauncher-v") or destination.suffix != ".exe":
+            raise ValueError("Ungültiger neuer EXE-Pfad")
+        Version(destination.stem.removeprefix("WizQLauncher-v"))
     return job, info
 
 
@@ -212,6 +231,13 @@ def confirm_start(job, profile):
         raise ValueError("Updateauftrag passt nicht zum gestarteten Profil")
     info["state"] = "healthy"
     atomic_json(job, info)
+    target = Path(info["target"])
+    destination = Path(info.get("destination", info["target"]))
+    if destination != target and getattr(sys, "frozen", False) and Path(sys.executable).resolve() == destination.resolve():
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def apply_worker(job):
@@ -229,6 +255,9 @@ def apply_worker(job):
         source, target = Path(info["source"]), Path(info["target"])
         if digest(source) != info["sha256"]:
             raise ValueError("Update wurde nach dem Download verändert")
+        destination = Path(info.get("destination", str(target)))
+        if destination != target and destination.exists():
+            raise FileExistsError("Updateziel existiert bereits")
         previous = target.with_suffix(".previous.exe")
         staged = target.with_name(target.name + ".new")
         backup_stage = target.with_name(target.name + ".previous.part")
@@ -239,16 +268,27 @@ def apply_worker(job):
             raise ValueError("Stagingprüfung fehlgeschlagen")
         info["state"] = "replacing"
         atomic_json(job, info)
-        replace_executable(staged, target)
+        if destination == target:
+            replace_executable(staged, target)
+        else:
+            # Windows rename fails rather than overwrites if a destination appeared.
+            if os.name == "nt":
+                os.rename(staged, destination)
+            else:
+                os.link(staged, destination)
+                staged.unlink()
         replaced = True
         info["state"] = "started"
         atomic_json(job, info)
-        command = [str(target), "--profile", info["profile"], "--update-job", str(job)]
+        command = [str(destination), "--profile", info["profile"], "--update-job", str(job)]
         if info.get("smoke_test"):
             command.append("--smoke-test")
         proc = subprocess.Popen(command)
         info["new_pid"] = proc.pid
         info["new_created"] = psutil.Process(proc.pid).create_time()
+        current = json.loads(job.read_text(encoding="utf-8"))
+        if current.get("state") == "healthy":
+            return 0
         atomic_json(job, info)
         deadline = time.monotonic() + 180
         while time.monotonic() < deadline:
@@ -263,6 +303,8 @@ def apply_worker(job):
                 lock = ProfileLock(Path(info["profile"]))
                 try:
                     restore_backup(snapshot, Path(info["profile"]) / "data/launcher-v6.sqlite3")
+                    if destination != target:
+                        destination.unlink(missing_ok=True)
                     replace_executable(previous, target)
                 finally:
                     lock.close()
@@ -290,6 +332,9 @@ def apply_worker(job):
                 lock = ProfileLock(Path(info["profile"]))
                 try:
                     restore_backup(snapshot, Path(info["profile"]) / "data/launcher-v6.sqlite3")
+                    destination = Path(info.get("destination", info["target"]))
+                    if destination != Path(info["target"]):
+                        destination.unlink(missing_ok=True)
                     replace_executable(
                         Path(info["target"]).with_suffix(".previous.exe"), Path(info["target"])
                     )

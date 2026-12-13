@@ -25,6 +25,7 @@ GAME_UPDATE = GAME_FOLDERS + " → Spiel aktualisieren"
 # Only these fixed codes cross the worker boundary. Native exception strings
 # can contain arbitrary text and are never displayed, persisted or forwarded.
 LOGIN_ERRORS = {
+    "mask_unknown": "Die leere Anmeldemaske konnte nicht sicher erkannt werden. Keine Daten eingegeben.",
     "identity": "Der gestartete Client ist nicht mehr verfügbar oder sein Fenster gehört nicht mehr zu diesem Prozess.",
     "input_failed": "Die Eingabe im Anmeldefenster wurde unterbrochen. Prüfe die Initialisierungswartezeit und ob Spiel und Launcher mit denselben Windows-Berechtigungen laufen.",
     "credentials": "Die Zugangsdaten enthalten ein Steuerzeichen, das sich nicht als Text eingeben lässt.",
@@ -239,7 +240,7 @@ def launch(store, vault, region, account=None, language=None, *, steam=False, pr
                 raise RuntimeError(exited)
             report("Autologin: Initialisierung und Eingabe")
             warning = run_autologin(
-                hwnd, pid, created, get(store, "login_ready_timeout"), credentials
+                hwnd, pid, created, get(store, "login_ready_timeout"), credentials, **({"verify_mask": True} if steam else {})
             )
         elif not steam:
             warning = (
@@ -265,8 +266,10 @@ def launch(store, vault, region, account=None, language=None, *, steam=False, pr
     }
 
 
-def run_autologin(hwnd, pid, created, ready_timeout, credentials):
+def run_autologin(hwnd, pid, created, ready_timeout, credentials, *, verify_mask=False):
     payload = {"hwnd": hwnd, "pid": pid, "created": created, "ready_timeout": ready_timeout, **credentials}
+    if verify_mask:
+        payload["verify_mask"] = True
     command = (
         [sys.executable, "--login-worker"]
         if getattr(sys, "frozen", False)
@@ -278,7 +281,7 @@ def run_autologin(hwnd, pid, created, ready_timeout, credentials):
             input=json.dumps(payload),
             text=True,
             capture_output=True,
-            timeout=ready_timeout + 20,
+            timeout=ready_timeout + (40 if verify_mask else 20),
             creationflags=0x08000000,
             encoding="utf-8",
         )
@@ -318,6 +321,14 @@ def login_worker():
         time.sleep(ready_timeout)
         if not valid():
             return fail("identity", 2)
+
+        if payload.get("verify_mask"):
+            from .login_mask import wait_for_login_mask
+
+            if not wait_for_login_mask(hwnd, pid, valid):
+                return fail("mask_unknown")
+            if not valid():
+                return fail("identity", 2)
 
         send_message = user_function(
             "SendMessageTimeoutW",

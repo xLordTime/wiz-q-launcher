@@ -88,7 +88,8 @@ def test_untrusted_metadata_rejected(change):
         updates.validate_asset(info)
 
 
-def test_executable_start_failure_restores_program_and_database(tmp_path, monkeypatch):
+@pytest.mark.parametrize("rename", [False, True])
+def test_executable_start_failure_restores_program_and_database(tmp_path, monkeypatch, rename):
     import os
 
     from wizq.paths import Paths
@@ -103,6 +104,7 @@ def test_executable_start_failure_restores_program_and_database(tmp_path, monkey
     store.close()
     target = tmp_path / "Launcher.exe"
     target.write_bytes(b"MZ-old")
+    destination = tmp_path / "WizQLauncher-v6.0.1.exe" if rename else target
     source = paths.directory("updates") / "download.exe"
     source.write_bytes(b"MZ-new")
     job = paths.directory("updates") / "job-test.json"
@@ -111,6 +113,7 @@ def test_executable_start_failure_restores_program_and_database(tmp_path, monkey
         {
             "state": "ready",
             "target": str(target),
+            "destination": str(destination),
             "source": str(source),
             "sha256": updates.digest(source),
             "pid": os.getpid(),
@@ -130,9 +133,21 @@ def test_executable_start_failure_restores_program_and_database(tmp_path, monkey
     monkeypatch.setattr(updates.subprocess, "Popen", spawn)
     updates.apply_worker(job)
     assert target.read_bytes() == b"MZ-old"
+    if rename:
+        assert not destination.exists()
     assert __import__("json").loads(job.read_text())["state"] == "rolled-back"
     store = Store(paths.database)
     try:
         assert store.get("preserved") == "old-compatible"
     finally:
         store.close()
+
+
+
+def test_versioned_destination(tmp_path):
+    target = tmp_path / "WizQLauncher-v6.0.4-beta.5.exe"
+    assert updates.versioned_destination(target, asset(b"MZ")) == tmp_path / "WizQLauncher-v6.0.1.exe"
+    info = asset(b"MZ")
+    info["version"] = "6.0.2"
+    with pytest.raises(ValueError):
+        updates.versioned_destination(target, info)

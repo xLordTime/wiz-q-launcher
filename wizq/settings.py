@@ -272,9 +272,9 @@ SETTINGS = [
     Setting(
         "steam_autologin",
         "Launcher & Regionen",
-        "Steam · Automatische Eingabe (experimentell)",
+        "Steam · Automatische Eingabe (mit Maskenprüfung)",
         False,
-        "Nur aktivieren, wenn Steam-Direktstart immer die leere Wizard101-Anmeldemaske öffnet. Keine automatische Bildschirmerkennung. Ohne Daten bleibt die Steam-Sitzung aktiv.",
+        "Prüft erkennbare Windows-Anmeldefelder vor der Eingabe. Bei unbekannter Maske keine Eingabe; manuell anmelden oder bestätigte Eingabe im Instanzmenü nutzen.",
         local=True,
     ),
     Setting(
