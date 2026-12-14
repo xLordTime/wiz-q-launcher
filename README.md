@@ -1,7 +1,7 @@
 # Wiz Q Launcher 6
-**Version 6.0.7-beta.1 for Windows, rebuilt with PySide6.**
+**Version 6.0.7 Stable for Windows, rebuilt with PySide6.**
 
-A local Windows launcher for Wizard101: multi-account launch, groups and drag & drop, playtime, 3 desktop presets plus 20 themes, optional addons, Discord and a crash-resistant profile.
+A local Windows launcher for Wizard101: multi-account launch, groups and drag & drop, playtime, 4 desktop presets plus 20 themes, optional addons, Discord and a crash-resistant profile.
 
 ![PySide6 preview with synthetic example accounts](documentation/images/v6-aero-explorer.png)
 
@@ -68,7 +68,8 @@ Windows global hotkeys: Ctrl+Alt+L starts the selected accounts, Ctrl+Alt+C save
 
 ## Documentation
 - [Windows testing guide (Deutsch)](documentation/V6_TESTING.md)
-- [Beta status, tests and limits](documentation/V6_BETA.md)
+- [Release notes](documentation/V6_RELEASE_NOTES.md)
+- [Historical beta status, tests and limits](documentation/V6_BETA.md)
 - [Full rebuild specification](documentation/VERSION_6_PLAN.md)
 - [Create addons](documentation/ADDON_SDK.md)
 - [Storage, migration and recovery](documentation/V6_STORAGE.md)
@@ -86,4 +87,6 @@ The original MIT copyright notice is retained. Complete native adapter source an
 
 
 ### Mini und Steam-Diagnose
-Mini ist Standard für neue Profile. Rechtsklick auf Tabellenkopf: Spalten wählen; Immer oben optional. Einstellungen → Debug → Logordner: Startphasen in launch.log. Startmethoden verwalten → Prüfen / reparieren. Experimentellen Steam-Autologin nur aktivieren, wenn der Client stets die leere Loginmaske öffnet.
+Mini ist Standard für neue Profile. Rechtsklick auf Tabellenkopf: Spalten wählen; Immer oben optional. Einstellungen → Debug → Logordner: Startphasen in launch.log. Startmethoden verwalten → Prüfen / reparieren. Steam-Autologin: Leere Loginmaske über das Kontextmenü einer laufenden Instanz als Referenz speichern. Bei unbekannter Maske wird keine automatische Eingabe ausgelöst. Referenzen aus Versionen vor Beta 7 neu speichern.
+
+Auto-Updates ab Beta 5 übernehmen den versionsbezogenen EXE-Dateinamen; vorhandene Verknüpfungen gegebenenfalls anpassen.

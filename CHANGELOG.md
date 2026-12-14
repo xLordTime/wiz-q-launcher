@@ -1,5 +1,16 @@
 # Changelog
 
+## v6.0.7 – Stable (2026-12-14)
+
+- Promote the tested beta.7 implementation without functional changes.
+- Compact Mini theme, combined launch/account management, configurable columns and always-on-top option.
+- Improved Steam cold start, regional patch profiles, optional calibrated automatic login and detailed diagnostics.
+- Versioned updater destination with rollback, start-method validation and repair.
+
+## v6.0.7-beta.7
+
+- Calibrated spatial login-mask matching, focus attempt, longer detection timeout and automatic opt-in after calibration.
+
 ## v6.0.7-beta.6
 
 - Detailed Steam autologin diagnostics and vault unlock when enabled.
