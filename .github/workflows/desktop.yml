@@ -1,0 +1,32 @@
+name: Rust Qt desktop preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [rust-qt-desktop]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+      - name: Install launcher dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install ./native
+      - name: Check profile service
+        run: python -m pytest -q tests/test_desktop_service.py tests/test_launch.py
+      - name: Build and test preview
+        run: ./desktop/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WizQDesktop-Windows-x64
+          path: dist/WizQDesktop/
+          if-no-files-found: error

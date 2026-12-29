@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.22)
+project(WizQDesktop LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2)
+find_program(CARGO cargo REQUIRED)
+set(core "${CMAKE_CURRENT_BINARY_DIR}/cargo/release/${CMAKE_STATIC_LIBRARY_PREFIX}wizq_desktop${CMAKE_STATIC_LIBRARY_SUFFIX}")
+add_custom_command(OUTPUT "${core}"
+    COMMAND "${CARGO}" build --locked --release --target-dir "${CMAKE_CURRENT_BINARY_DIR}/cargo"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    DEPENDS Cargo.toml Cargo.lock src/lib.rs VERBATIM)
+add_custom_target(rust_core DEPENDS "${core}")
+qt_add_executable(WizQDesktop WIN32 main.cpp)
+add_dependencies(WizQDesktop rust_core)
+qt_add_resources(WizQDesktop desktop_ui PREFIX "/" FILES Main.qml)
+target_link_libraries(WizQDesktop PRIVATE "${core}" Qt6::Quick Qt6::QuickControls2)
+if(WIN32)
+    target_compile_options(WizQDesktop PRIVATE /utf-8)
+    target_link_libraries(WizQDesktop PRIVATE ws2_32 userenv bcrypt advapi32 ntdll shell32 ole32 synchronization)
+else()
+    target_link_libraries(WizQDesktop PRIVATE dl pthread)
+endif()
