@@ -2,75 +2,37 @@
 
 import json
 import sys
-import threading
 from contextlib import ExitStack
 
 from . import backend
 from .paths import Paths, ProfileLock
-from .sessions import Sessions, duration
 from .settings import GAME_LANGUAGES, REGIONS, get
 from .storage import Store
 from .vault import Vault
 
-_output_lock = threading.Lock()
-
 
 def emit(op, **fields):
-    with _output_lock:
-        print(json.dumps(dict(op=op, **fields)), flush=True)
+    print(json.dumps(dict(op=op, **fields)), flush=True)
 
 
-def publish_clients(sessions):
-    emit(
-        "clients",
-        items=[
-            dict(pid=pid, region=state["region"], id=state["account_id"])
-            for (pid, _), state in sessions.live.items()
-        ],
-    )
-
-
-def profile(store):
-    groups = {g["id"]: g["name"] for g in store.query("SELECT id,name FROM groups")}
-    accounts = {a["id"]: a for a in store.accounts()}
-    rows = [
-        dict(
-            id=a["id"],
-            name=a["nickname"],
-            region=a["region"],
-            steam=bool(a["steam"]),
-            group=groups.get(a["group_id"], ""),
-            time=duration(a["total_seconds"]),
-        )
-        for a in accounts.values()
-    ]
-    emit(
-        "profile",
-        accounts=rows,
-        regions=list(REGIONS),
-        languages=["", *GAME_LANGUAGES],
-        delay=get(store, "launch_delay"),
-    )
-    return accounts
-
-
-def launch(event, accounts, store, vault, sessions, mutex):
+def launch(event, store, vault):
     if "id" in event:
-        account = accounts[event["id"]]
+        # Resolve the original routing settings here, never accept paths or credentials over IPC.
+        row = store.query("SELECT id,nickname,region FROM accounts WHERE id=?", (event["id"],))[0]
+        account = dict(
+            row,
+            steam=store.get("steam_account:" + row["id"], False),
+            launch_method_id=store.get("launch_method_account:" + row["id"]),
+        )
         region, language, steam = account["region"], None, False
-        with mutex:
-            if any(s["account_id"] == account["id"] for s in sessions.live.values()):
-                return "Account läuft bereits."
     else:
         account = None
         region, language, steam = event["region"], event["language"] or None, event["steam"]
         if region not in REGIONS or (language and language not in GAME_LANGUAGES) or type(steam) is not bool:
             raise ValueError("Invalid profile")
     result = backend.launch(store, vault, region, account, language=language, steam=steam)
-    with mutex:
-        sessions.start(*(result[key] for key in ("pid", "created", "hwnd", "region", "account_id")))
-        publish_clients(sessions)
-    return result["warning"] or f"{result['region'].upper()} · Client gestartet"
+    public = {key: result[key] for key in ("pid", "created", "hwnd", "region", "account_id")}
+    emit("started", **public, message=result["warning"] or f"{result['region'].upper()} · Client gestartet")
 
 
 def serve(paths):
@@ -97,29 +59,22 @@ def serve(paths):
                         emit("locked", message="Entsperren fehlgeschlagen.")
             else:
                 return
-        sessions = Sessions(store)
-        stack.callback(sessions.stop)
-        accounts = profile(store)
-        stop, mutex = threading.Event(), threading.Lock()
-
-        def track():
-            while not stop.wait(5):
-                with mutex:
-                    if sessions.live and sessions.heartbeat(backend.alive):
-                        publish_clients(sessions)
-
-        thread = threading.Thread(target=track, daemon=True)
-        thread.start()
-        stack.callback(thread.join)
-        stack.callback(stop.set)
+        emit(
+            "opened",
+            database=str(paths.database),
+            regions=list(REGIONS),
+            languages=["", *GAME_LANGUAGES],
+            delay=get(store, "launch_delay"),
+        )
         for line in sys.stdin:
             event = json.loads(line)
             if event.get("op") == "launch":
                 try:
-                    message = launch(event, accounts, store, vault, sessions, mutex)
+                    launch(event, store, vault)
                 except Exception:
-                    message = "Start fehlgeschlagen. Region, Spielordner und Startmethode in Wiz Q 6 prüfen."
-                emit("complete", message=message)
+                    emit(
+                        "failed", message="Start fehlgeschlagen. Region, Spielordner und Startmethode prüfen."
+                    )
 
 
 def main():

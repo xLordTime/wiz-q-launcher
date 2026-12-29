@@ -7,7 +7,9 @@ Diese Windows-Vorschau läuft neben dem klassischen Build. Das ZIP vollständig 
 - Rust verwaltet den Accountfilter, die Auswahl und bis zu 32 Aufträge. Starts erfolgen einzeln mit der im Profil eingestellten Pause nach jedem Abschluss. „Wartende entfernen“ lässt den aktuellen Start zu Ende laufen.
 - Qt Quick stellt die virtualisierte Liste, den Quicklaunch für 1–8 leere Instanzen und die Darstellungseinstellungen bereit. „Aktiv“ zeigt die in dieser Desktop-Sitzung gestarteten Clients mit Region und PID. Spielzeiten sind eine Momentaufnahme beim Öffnen.
 - Der kleine Qt/C++-Adapter verbindet QML und die Rust-Bibliothek im GUI-Thread. Er steuert den Prozess und den Timer. Die Ereignisse profile und complete kommen ausschließlich vom Dienst.
-- Der lokale Python-Dienst verwendet die bestehenden Module für Profilzugriff, Tresor, Steam, Spielstart und Sitzungen. Die Kommunikation erfolgt über anonyme Prozess-Pipes. Das Masterpasswort wird direkt an den Dienst übergeben. Account-Zugangsdaten bleiben im bestehenden Backend.
+- WizQService.exe ist ein eigener Rust-Prozess. Er liest die Accountübersicht aus SQLite, prüft die Startaufträge und führt das Sitzungsprotokoll. Während des Spiels prüft er alle fünf Sekunden PID, Startzeit und Dateinamen. Ohne laufende Clients wartet der Dienst auf Nachrichten.
+- WizQAdapter.exe verwendet den bestehenden Python-Code für die exklusive Profilsperre, Tresor, Steam, Spielstart und Autologin. Rust reicht das Masterpasswort über lokale Prozess-Pipes weiter. Die gespeicherten Spielpasswörter bleiben im Adapter. Der Dienst übernimmt das Profil erst nach erfolgreicher Entsperrung.
+- Beim Wiederöffnen schließt der Dienst hinterlassene Sitzungen am letzten gespeicherten Zeitpunkt ab. Zeitabstände über 30 Sekunden werden ausgelassen. Bei einem Schreibfehler wird die Transaktion zurückgerollt und der Dienst beendet.
 - Neue Profile, Accountbearbeitung, Installationspfade, Fensterlayouts, Addons, Synchronisierung und Updates werden weiterhin im klassischen Launcher verwaltet. Die Vorschau führt die entsprechenden Hintergrundfunktionen des klassischen Launchers nicht aus. Sie hat keinen eigenen Auto-Updater.
 
 ## Windows-Build
@@ -20,7 +22,7 @@ python -m pip install ./native
 ./desktop/build.ps1
 ```
 
-Der Build erzeugt dist/WizQDesktop und prüft das Fenster mit einem synthetischen Profil. Für reine Rust-Tests genügt `cargo test --locked --manifest-path desktop/Cargo.toml`. Der Desktop ist von der Release-Pipeline der 6.0.7 getrennt.
+Der Build erzeugt dist/WizQDesktop und prüft das Fenster mit einem synthetischen Profil. Die Rust-Tests laufen mit `cargo test --locked --manifest-path desktop/Cargo.toml` und `cargo test --locked --manifest-path desktop/backend/Cargo.toml`. Der Pakettest verwendet ein isoliertes Testprofil mit Masterpasswort und prüft die Kompatibilität zum klassischen Launcher. Der Desktop ist von der Release-Pipeline der 6.0.7 getrennt.
 
 ## Manuelle Abnahme
 

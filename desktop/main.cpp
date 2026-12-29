@@ -38,6 +38,7 @@ class Bridge final : public QObject {
             auto op = msg["op"].toString();
             if (op == "locked" || op == "notice") {
                 notice = op == "notice";
+                if (notice) dispatch({{"op","offline"}});
                 emit changed({{"locked", !notice}, {"status", msg["message"].toString("Profil entsperren")}});
             } else if (op == "profile" || op == "complete" || op == "clients") {
                 dispatch(msg);
@@ -72,7 +73,7 @@ public:
         });
         service.start(dir + "/service/WizQService.exe", {"--desktop-service"});
 #else
-        service.start("python3", {"-m","wizq.desktop_service"});
+        service.start(dir + "/service/wizq-service", {"--desktop-service"});
 #endif
     }
     ~Bridge() override {

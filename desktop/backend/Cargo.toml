@@ -1,0 +1,8 @@
+[package]
+name = "wizq-service"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+[dependencies]
+serde_json = "1"
+rusqlite = { version = "0.32.1", features = ["bundled"] }

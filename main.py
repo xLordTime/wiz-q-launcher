@@ -28,9 +28,9 @@ def restore_helper_stdio():
 
 
 def main():
-    if len(sys.argv) > 1 and sys.argv[1] in ("--login-worker", "--addon-worker", "--desktop-service"):
+    if len(sys.argv) > 1 and sys.argv[1] in ("--login-worker", "--addon-worker", "--desktop-adapter"):
         restore_helper_stdio()
-    if sys.argv[1:] == ["--desktop-service"]:
+    if sys.argv[1:] == ["--desktop-adapter"]:
         from wizq.desktop_service import main as serve_desktop
 
         return serve_desktop()

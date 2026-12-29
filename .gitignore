@@ -48,3 +48,4 @@ tools/migrate_accounts.py
 todo
 ./stuff
 /desktop/target/
+/desktop/backend/target/
