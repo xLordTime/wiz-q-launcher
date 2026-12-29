@@ -37,7 +37,7 @@ def launch(event, store, vault):
 
 def serve(paths):
     if not paths.database.is_file():
-        emit("notice", message="Bitte zuerst in Wiz Q 6 ein Profil einrichten.")
+        emit("notice", message="Öffne die Vollansicht, um dein Profil einzurichten.")
         return
     with ExitStack() as stack:
         stack.callback(ProfileLock(paths.root).close)
@@ -66,15 +66,37 @@ def serve(paths):
             languages=["", *GAME_LANGUAGES],
             delay=get(store, "launch_delay"),
         )
+        used_tools = False
         for line in sys.stdin:
             event = json.loads(line)
-            if event.get("op") == "launch":
+            if event.get("op") == "tools":
+                used_tools = True
+                from .desktop_tools import run_tools
+
+                result = run_tools(paths, store, vault, event, emit)
+                if result is not None:
+                    # Rust drops its SQLite connection before closing this pipe.
+                    sys.stdin.read()
+                    path, fresh = result
+                    store.close()
+                    if path:
+                        from .storage import restore_backup
+
+                        restore_backup(path, paths.database)
+                    if fresh:
+                        from .app import restart_launcher
+
+                        restart_launcher("--new-local-profile")
+                    return
+            elif event.get("op") == "launch":
                 try:
                     launch(event, store, vault)
                 except Exception:
                     emit(
                         "failed", message="Start fehlgeschlagen. Region, Spielordner und Startmethode prüfen."
                     )
+        if used_tools:
+            store.backup(paths.directory("backups"), get(store, "backup_keep"))
 
 
 def main():

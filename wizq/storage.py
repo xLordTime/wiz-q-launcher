@@ -110,7 +110,11 @@ class Store:
             )
             methods = launch_methods(self) if any(a["launch_method_id"] is not None for a in accounts) else {}
         for account in accounts:
-            method_id = json.loads(account["launch_method_id"] or "null")
+            try:
+                method_id = json.loads(account["launch_method_id"] or "null")
+            except json.JSONDecodeError:
+                # Display a missing method and block accidental fallback to the default region.
+                method_id = "invalid:route"
             method_id = method_id if isinstance(method_id, str) else None
             method = methods.get(method_id)
             account["launch_method_id"] = method_id

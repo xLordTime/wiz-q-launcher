@@ -108,7 +108,7 @@ fn next_wakeup(heartbeat: Option<Instant>, launch: Option<Instant>) -> Option<In
     heartbeat.into_iter().chain(launch).min()
 }
 
-fn serve(child: &mut Child) -> Result<()> {
+fn serve(child: &mut Child, restoring: &mut bool) -> Result<()> {
     let input = child.stdin.as_mut().ok_or("pipe")?;
     let output = BufReader::new(child.stdout.take().ok_or("pipe")?);
     let (tx, rx) = mpsc::sync_channel(16);
@@ -142,7 +142,7 @@ fn serve(child: &mut Child) -> Result<()> {
     };
     let mut profile = Profile::open(opened["database"].as_str().ok_or("path")?)?;
     let regions = opened["regions"].as_array().ok_or("regions")?.clone();
-    let routes = Routes {
+    let mut routes = Routes {
         accounts: profile.accounts(&regions)?,
         regions,
         languages: opened["languages"].as_array().ok_or("languages")?.clone(),
@@ -179,6 +179,40 @@ fn serve(child: &mut Child) -> Result<()> {
             match event {
                 Event::Quit => return Ok(()),
                 Event::Offline => return Err("worker".into()),
+                Event::Ui(v) if v["op"] == "tools" && active.is_none() => {
+                    // Exactly one writer owns the sessions during the entire switch.
+                    profile.heartbeat(false, process::alive)?;
+                    send(
+                        &mut *input,
+                        &json!({"op":"tools","page":v["page"],"selection":v["selection"]}),
+                    )?;
+                    loop {
+                        match rx.recv()? {
+                            Event::Adapter(data) if data["op"] == "visible" => {
+                                emit(json!({"op":"visible"}))?
+                            }
+                            Event::Adapter(data) if data["op"] == "returned" => {
+                                profile.resume()?;
+                                next = Instant::now() + interval;
+                                routes.accounts = profile.accounts(&routes.regions)?;
+                                emit(
+                                    json!({"op":"profile","accounts":routes.accounts,"regions":routes.regions,
+                                    "languages":routes.languages,"delay":data["delay"],"selection":data["selection"]}),
+                                )?;
+                                emit(profile.clients())?;
+                                break;
+                            }
+                            Event::Adapter(data) if data["op"] == "restart" => {
+                                *restoring = true;
+                                profile.resume()?;
+                                return Ok(());
+                            }
+                            Event::Quit => return Ok(()),
+                            Event::Ui(_) => continue,
+                            _ => return Err("tools".into()),
+                        }
+                    }
+                }
                 Event::Ui(v) if v["op"] == "launch" && active.is_none() => {
                     match routes.plan(&v, &profile) {
                         Ok(job) => {
@@ -220,12 +254,22 @@ fn serve(child: &mut Child) -> Result<()> {
 
 fn run() -> Result<()> {
     let mut child = adapter()?;
-    let result = serve(&mut child);
+    let mut restoring = false;
+    let result = serve(&mut child, &mut restoring);
     // Keep the adapter's profile lock until the last SQLite transaction is complete.
     drop(child.stdin.take());
+    // A confirmed restore must not be interrupted while replacing the profile.
+    if restoring {
+        if !child.wait()?.success() {
+            return Err("restore".into());
+        }
+        return emit(
+            json!({"op":"notice","message":"Profil geschlossen. Bitte Desktop erneut öffnen."}),
+        );
+    }
     // Give the adapter time to release the profile, even on a broken pipe.
     // Only the adapter is ours to terminate, never Steam or the game.
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + Duration::from_secs(15);
     while child.try_wait()?.is_none() {
         if Instant::now() >= deadline {
             child.kill()?;

@@ -92,6 +92,28 @@ impl Profile {
         rows.collect()
     }
 
+    // A handoff is possible only inside the same locked adapter lifetime.
+    // Normal startup still closes orphaned sessions in open().
+    pub fn resume(&mut self) -> Result<()> {
+        let mut stmt = self.db.prepare(
+            "SELECT id,pid,created,account_id,region,elapsed FROM sessions WHERE ended IS NULL",
+        )?;
+        let tick = Instant::now();
+        let rows = stmt.query_map([], |r| {
+            Ok(Session {
+                key: r.get(0)?,
+                pid: r.get(1)?,
+                created: r.get(2)?,
+                account: r.get(3)?,
+                region: r.get(4)?,
+                elapsed: r.get(5)?,
+                tick,
+            })
+        })?;
+        self.live = rows.collect::<Result<Vec<_>>>()?;
+        Ok(())
+    }
+
     pub fn busy(&self, id: &str) -> bool {
         self.live.iter().any(|s| s.account.as_deref() == Some(id))
     }
@@ -265,6 +287,20 @@ mod tests {
             })
             .unwrap();
         assert_eq!(row, (elapsed, "process-ended".into()));
+    }
+    #[test]
+    fn handoff_keeps_session_identity_and_elapsed() {
+        let mut p = fixture();
+        p.start(&client()).unwrap();
+        let key = p.live[0].key.clone();
+        p.db.execute("UPDATE sessions SET elapsed=125", []).unwrap();
+        p.resume().unwrap();
+        assert_eq!(p.live.len(), 1);
+        assert_eq!(p.live[0].key, key);
+        assert_eq!(p.live[0].elapsed, 125.);
+        p.db.execute("UPDATE sessions SET ended=seen", []).unwrap();
+        p.resume().unwrap();
+        assert!(!p.running());
     }
     #[test]
     fn failed_write_rolls_back() {

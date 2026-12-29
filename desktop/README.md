@@ -10,7 +10,9 @@ Diese Windows-Vorschau läuft neben dem klassischen Build. Das ZIP vollständig 
 - WizQService.exe ist ein eigener Rust-Prozess. Er liest die Accountübersicht aus SQLite, prüft die Startaufträge und führt das Sitzungsprotokoll. Während des Spiels prüft er alle fünf Sekunden PID, Startzeit und Dateinamen. Ohne laufende Clients wartet der Dienst auf Nachrichten.
 - WizQAdapter.exe verwendet den bestehenden Python-Code für die exklusive Profilsperre, Tresor, Steam, Spielstart und Autologin. Rust reicht das Masterpasswort über lokale Prozess-Pipes weiter. Die gespeicherten Spielpasswörter bleiben im Adapter. Der Dienst übernimmt das Profil erst nach erfolgreicher Entsperrung.
 - Beim Wiederöffnen schließt der Dienst hinterlassene Sitzungen am letzten gespeicherten Zeitpunkt ab. Zeitabstände über 30 Sekunden werden ausgelassen. Bei einem Schreibfehler wird die Transaktion zurückgerollt und der Dienst beendet.
-- Neue Profile, Accountbearbeitung, Installationspfade, Fensterlayouts, Addons, Synchronisierung und Updates werden weiterhin im klassischen Launcher verwaltet. Die Vorschau führt die entsprechenden Hintergrundfunktionen des klassischen Launchers nicht aus. Sie hat keinen eigenen Auto-Updater.
+- Test 2 öffnet über „Vollansicht“ die bisherigen Qt-Widgets-Seiten von Wiz Q 6. „Werkzeuge“ führt direkt zu einzelnen Funktionen. F1 öffnet die Hilfe. Strg+Umschalt+K wechselt die Ansicht. Zum Einrichten eines neuen Profils die Vollansicht starten.
+- Beide Ansichten verwenden dasselbe Profil. Während der Vollansicht pausiert der Rust-Dienst seine Sitzungsverwaltung. Die Vollansicht übernimmt die offenen Sitzungen und gibt sie beim Zurückwechseln zusammen mit der aktuellen Auswahl zurück. Während eines Starts erst das Ende der Warteschlange abwarten.
+- Tray, globale Hotkeys, Discord, Addons und Cloud-Synchronisierung laufen in der Vollansicht. Clips benötigen externes FFmpeg. Testinstallationen manuell aktualisieren. Die Update-Seite bezieht sich auf den klassischen Launcher.
 
 ## Fehler beim Starten
 

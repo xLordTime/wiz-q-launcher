@@ -166,7 +166,7 @@ def app_icon():
 
 
 class Window(DesktopShell, QMainWindow):
-    def __init__(self, paths, store, vault, safe_mode=False):
+    def __init__(self, paths, store, vault, safe_mode=False, *, sessions=None):
         super().__init__()
         self.paths, self.store, self.vault, self.safe_mode = paths, store, vault, safe_mode
         self.launch_logger = logging.Logger("wizq.launch")
@@ -174,7 +174,7 @@ class Window(DesktopShell, QMainWindow):
         self.log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
         self.launch_logger.addHandler(self.log_handler)
         self.window_manager = WindowManager(store)
-        self.sessions = Sessions(store)
+        self.sessions = sessions if sessions is not None else Sessions(store)
         self.tasks, self.launch_tasks = set(), set()
         self.pool, self.launch_pool = QThreadPool(self), QThreadPool(self)
         self.pool.setMaxThreadCount(3)

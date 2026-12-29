@@ -36,7 +36,9 @@ class Bridge final : public QObject {
         while (service.canReadLine()) {
             auto msg = QJsonDocument::fromJson(service.readLine()).object();
             auto op = msg["op"].toString();
-            if (op == "locked" || op == "notice") {
+            if (op == "visible") {
+                emit changed({{"toolsVisible", true}});
+            } else if (op == "locked" || op == "notice") {
                 notice = op == "notice";
                 if (notice) dispatch({{"op","offline"}});
                 emit changed({{"locked", !notice}, {"status", msg["message"].toString("Profil entsperren")}});
@@ -84,6 +86,25 @@ public:
     Q_INVOKABLE void action(const QVariantMap &event) {
         static const QStringList allowed{"toggle","accounts","quick","search","clear","cancel"};
         if (allowed.contains(event.value("op").toString())) dispatch(QJsonObject::fromVariantMap(event));
+    }
+    Q_INVOKABLE void tools(const QString &page, const QVariantList &selection) {
+        if (service.state() != QProcess::Running) {
+            emit changed({{"ready",false},{"status","Profildienst beendet. Desktop neu öffnen."}});
+            return;
+        }
+        send({{"op","tools"},{"page",page},{"selection",QJsonValue::fromVariant(selection)}});
+    }
+    Q_INVOKABLE void fullSetup() {
+        auto root = QCoreApplication::applicationDirPath() + "/service";
+#ifdef Q_OS_WIN
+        bool ok = QDir(root).exists("pythonw.exe")
+            ? QProcess::startDetached(root + "/pythonw.exe", {root + "/main.py"}, root)
+            : QProcess::startDetached(root + "/WizQAdapter.exe", QStringList{}, root);
+#else
+        bool ok = QProcess::startDetached("python3", {root + "/main.py"}, root);
+#endif
+        if (ok) QCoreApplication::quit();
+        else emit changed({{"status","Vollansicht konnte nicht gestartet werden."}});
     }
     Q_INVOKABLE void unlock(const QString &password) {
         send({{"op","unlock"},{"password",password}});

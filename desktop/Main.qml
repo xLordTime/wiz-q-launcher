@@ -8,9 +8,9 @@ ApplicationWindow {
     visible: true
     width: 680
     height: 518
-    minimumWidth: 520
+    minimumWidth: 612
     minimumHeight: 450
-    title: "Wiz Q Launcher · Desktop Preview"
+    title: "Wiz Q Launcher · Test 2"
     color: "#10141e"
     font.pixelSize: 14
     palette.text: "#edf2ff"
@@ -34,6 +34,16 @@ ApplicationWindow {
     readonly property var colors: ["#71e6c1", "#98baff", "#cfadff", "#ffba76"]
     readonly property color accent: colors[prefs.tone] || colors[0]
     readonly property color muted: "#a6b2cb"
+    property bool switching: false
+    property bool initialized: false
+    function openTools(page) {
+        if (!ready || switching || pending) return
+        switching = true
+        status = "Vollansicht wird geöffnet …"
+        desktop.tools(page, selection)
+    }
+    Shortcut { sequence: "F1"; onActivated: win.openTools("help") }
+    Shortcut { sequence: "Ctrl+Shift+K"; onActivated: win.openTools("launcher") }
     property int tab: 0
     property bool ready: false
     property bool locked: false
@@ -46,6 +56,7 @@ ApplicationWindow {
     property int pending: 0
     property string status: "Profil wird geladen …"
     onClosing: function(event) {
+        if (switching) { event.accepted = false; return }
         if (pending > 0) {
             event.accepted = false
             desktop.action({op:"cancel"})
@@ -58,7 +69,17 @@ ApplicationWindow {
         function onChanged(patch) {
             for (let key of ["clients","rows","selection","regions","languages","pending","status","ready","locked"])
                 if (patch[key] !== undefined) win[key] = patch[key]
-            if (patch.ready !== undefined) win.locked = false
+            if (patch.toolsVisible) win.hide()
+            if (patch.ready !== undefined) {
+                win.initialized = true
+                win.locked = false
+                if (win.switching) {
+                    win.switching = false
+                    win.show()
+                    win.raise()
+                    win.requestActivate()
+                }
+            }
         }
     }
     component Caption: Label {
@@ -89,22 +110,29 @@ ApplicationWindow {
         }
     }
     ColumnLayout {
+        enabled: !win.switching
         anchors.fill: parent
         anchors.margins: 20
         spacing: 14
         RowLayout {
             spacing: 10
             Label { text: "WIZ Q"; font.pixelSize: 23; font.bold: true; color: win.accent }
-            Caption { text: "DESKTOP   /   PREVIEW"; font.pixelSize: 11; font.letterSpacing: 1 }
+            Caption { text: "DESKTOP   /   TEST 2"; font.pixelSize: 11; font.letterSpacing: 1 }
             Item { Layout.fillWidth: true }
             Caption { text: win.pending ? win.pending + " im Startvorgang" : win.ready ? "Profil aktiv" : "Profil gesperrt" }
             Rectangle { width: 8; height: 8; radius: 4; color: win.ready ? win.accent : "#ffba76" }
+            ActionButton {
+                text: win.ready ? "Vollansicht" : "Profil einrichten"
+                visible: win.initialized && !win.locked
+                enabled: !win.pending
+                onClicked: win.ready ? win.openTools("launcher") : desktop.fullSetup()
+            }
         }
         RowLayout {
             visible: !win.locked
             spacing: 6
             Repeater {
-                model: ["Accounts", "Quicklaunch", "Aktiv (" + win.clients.length + ")", "Darstellung"]
+                model: ["Accounts", "Quicklaunch", "Aktiv (" + win.clients.length + ")", "Darstellung", "Werkzeuge"]
                 ActionButton {
                     required property int index
                     required property string modelData
@@ -119,7 +147,7 @@ ApplicationWindow {
             id: pages
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: win.locked ? 4 : win.tab
+            currentIndex: win.locked ? 5 : win.tab
             onCurrentIndexChanged: if (prefs.motion) transitionIn.restart()
             NumberAnimation {
                 id: transitionIn
@@ -193,6 +221,7 @@ ApplicationWindow {
                 }
                 RowLayout {
                     Caption { text: win.selection.length + " ausgewählt"; Layout.fillWidth: true }
+                    ActionButton { text: "Verwalten"; enabled: win.ready && !win.pending; onClicked: win.openTools("accounts") }
                     ActionButton { text: "Abwählen"; enabled: win.selection.length > 0; onClicked: desktop.action({op:"clear"}) }
                     ActionButton {
                         text: "Auswahl starten"; primary: true
@@ -302,6 +331,35 @@ ApplicationWindow {
                 Switch { text: "Kompakte Accountliste"; checked: prefs.dense; onToggled: prefs.dense = checked }
                 Switch { text: "Spielzeit anzeigen"; checked: prefs.showTime; onToggled: prefs.showTime = checked }
                 Item { Layout.fillHeight: true }
+            }
+            ScrollView {
+                id: toolsScroll
+                clip: true
+                contentWidth: availableWidth
+                GridLayout {
+                    width: toolsScroll.availableWidth
+                    columns: 3
+                    columnSpacing: 8
+                    rowSpacing: 8
+                    Repeater {
+                        model: [
+                            ["Account hinzufügen","add"],["Accounts & Gruppen","accounts"],["Startmethoden","methods"],
+                            ["Fenster anordnen","windows"],["Spielzeit","playtime"],["Einstellungen","settings"],
+                            ["Addons","addons"],["Stat Monitor","stats"],["Clips & Aufnahme","capture"],
+                            ["Theme Creator","themes"],["Cloud-Sync","cloud"],["Updates","updates"],
+                            ["Launch & Profile","launcher"],["Hilfe","help"]
+                        ]
+                        ActionButton {
+                            required property var modelData
+                            text: modelData[0]
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 44
+                            enabled: win.ready && !win.pending
+                            onClicked: win.openTools(modelData[1])
+                        }
+                    }
+                }
             }
             ColumnLayout {
                 Item { Layout.fillHeight: true }

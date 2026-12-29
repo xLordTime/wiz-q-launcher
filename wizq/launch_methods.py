@@ -44,7 +44,10 @@ def launch_methods(store):
     methods = {}
     for record in records:
         method_id = record["key"].removeprefix(LAUNCH_METHOD_PREFIX)
-        method = read_method(method_id, json.loads(record["value"]))
+        try:
+            method = read_method(method_id, json.loads(record["value"]))
+        except json.JSONDecodeError:
+            continue
         if method:
             methods[method_id] = method
     return methods

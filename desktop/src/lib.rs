@@ -46,6 +46,19 @@ impl App {
             "profile" => {
                 self.ready = true;
                 self.accounts = e["accounts"].as_array().cloned().unwrap_or_default();
+                if let Some(ids) = e["selection"].as_array() {
+                    self.selected = ids
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .filter(|id| {
+                            self.accounts
+                                .iter()
+                                .any(|a| a["id"] == *id && a["blocked"] != true)
+                        })
+                        .map(str::to_owned)
+                        .collect();
+                    out["selection"] = json!(self.selected);
+                }
                 self.regions = e["regions"].clone();
                 self.languages = e["languages"].clone();
                 self.delay = e["delay"].as_u64().unwrap_or(2).min(30) * 1000;

@@ -16,8 +16,9 @@ New-Item -ItemType Directory -Force "$out/service" | Out-Null
 Copy-Item build/desktop/Release/WizQDesktop.exe $out -Force
 Invoke-Checked windeployqt @('--release','--qmldir','desktop',"$out/WizQDesktop.exe")
 Invoke-Checked python @('-m','PyInstaller','--noconfirm','--clean','--onedir','--console',
-    '--name=WizQAdapter','--hidden-import=wizq_native','--exclude-module=wizq.app',
-    '--exclude-module=PySide6','main.py')
+    '--name=WizQAdapter','--hidden-import=wizq_native','--hidden-import=wizq.desktop_tools',
+    '--hidden-import=PySide6.QtSvg','--hidden-import=pypresence',
+    '--add-data=documentation;documentation','--add-data=icon.ico;.','main.py')
 Copy-Item desktop/backend/target/release/wizq-service.exe "$out/service/WizQService.exe" -Force
 Copy-Item dist/WizQAdapter/* "$out/service/" -Recurse -Force
 Invoke-Checked python @('-m','scripts.smoke_desktop',"$out/service/WizQService.exe")
