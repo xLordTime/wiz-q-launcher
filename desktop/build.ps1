@@ -17,6 +17,7 @@ Invoke-Checked python @('-m','PyInstaller','--noconfirm','--clean','--onedir','-
     '--name=WizQService','--hidden-import=wizq_native','--exclude-module=wizq.app',
     '--exclude-module=PySide6','main.py')
 Copy-Item dist/WizQService/* "$out/service/" -Recurse -Force
+Invoke-Checked python @('-m','scripts.smoke_desktop',"$out/service/WizQService.exe")
 Copy-Item LICENSE*,THIRD_PARTY.md,desktop/README.md $out -Force
 $env:QT_QPA_PLATFORM = 'offscreen'
 $env:QT_QUICK_BACKEND = 'software'
