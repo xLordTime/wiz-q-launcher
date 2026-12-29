@@ -12,6 +12,12 @@ Diese Windows-Vorschau läuft neben dem klassischen Build. Das ZIP vollständig 
 - Beim Wiederöffnen schließt der Dienst hinterlassene Sitzungen am letzten gespeicherten Zeitpunkt ab. Zeitabstände über 30 Sekunden werden ausgelassen. Bei einem Schreibfehler wird die Transaktion zurückgerollt und der Dienst beendet.
 - Neue Profile, Accountbearbeitung, Installationspfade, Fensterlayouts, Addons, Synchronisierung und Updates werden weiterhin im klassischen Launcher verwaltet. Die Vorschau führt die entsprechenden Hintergrundfunktionen des klassischen Launchers nicht aus. Sie hat keinen eigenen Auto-Updater.
 
+## Fehler beim Starten
+
+- „Startmethode prüfen“ betrifft nur den markierten Account. Prüfe in Wiz Q 6 seine Region, den Steam-Modus und die zugeordnete Startmethode. Die Vorschau überschreibt fehlerhafte Zuordnungen nicht.
+- Bei mehreren Starts bleiben die Anzahl der Fehler und der erste Fehler im Abschlussstatus erhalten. Eine neue Startserie setzt die Anzeige zurück.
+- Der Dienst wartet bis zu 60 Sekunden auf die Antwort des Adapters beim Öffnen oder Entsperren. Für die Eingabe des Masterpassworts gibt es kein Zeitlimit. Ein Spielstart darf bis zu neun Minuten dauern, einschließlich Steam-Anmeldung und Wartezeit auf das Fenster. Bei einer Zeitüberschreitung beendet sich der Dienst und verwirft wartende Starts. Bereits gestartete Spiele bleiben geöffnet.
+
 ## Windows-Build
 
 Vorausgesetzt sind Windows x64, Visual Studio 2022 mit C++ und Windows SDK, Rust stable MSVC, CMake ab 3.22, Qt 6.8.x MSVC 2022 x64 mit bin im PATH sowie Python 3.12. Im Repository-Stamm in PowerShell ausführen.

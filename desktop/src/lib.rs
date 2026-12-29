@@ -13,6 +13,8 @@ struct App {
     search: String,
     jobs: VecDeque<Value>,
     active: Option<Value>,
+    failures: usize,
+    first_error: String,
     waiting: bool,
     delay: u64,
     ready: bool,
@@ -70,6 +72,13 @@ impl App {
                 out["rows"] = self.view();
             }
             "toggle" if self.accounts.iter().any(|a| a["id"] == id) => {
+                if self
+                    .accounts
+                    .iter()
+                    .any(|a| a["id"] == id && a["blocked"] == true)
+                {
+                    return json!({"status":"Startmethode dieses Accounts in Wiz Q 6 prüfen."});
+                }
                 if !self.selected.remove(id) {
                     self.selected.insert(id.into());
                 }
@@ -105,8 +114,30 @@ impl App {
                 }
             }
             "complete" if self.active.is_some() => {
+                if e["failed"] == true {
+                    self.failures += 1;
+                    if self.failures == 1 {
+                        let job = self.active.as_ref().unwrap();
+                        let label = self
+                            .accounts
+                            .iter()
+                            .find(|row| row["id"] == job["id"])
+                            .and_then(|row| row["name"].as_str())
+                            .map(String::from)
+                            .unwrap_or_else(|| job["region"].as_str().unwrap_or("").to_uppercase());
+                        let message = e["message"].as_str().unwrap_or("Start fehlgeschlagen");
+                        self.first_error = format!("{label} · {message}");
+                    }
+                }
                 self.active = None;
-                out["status"] = e["message"].clone();
+                out["status"] = if self.failures == 0 {
+                    e["message"].clone()
+                } else {
+                    json!(format!(
+                        "Fehlgeschlagen · {}  |  {}",
+                        self.failures, self.first_error
+                    ))
+                };
                 self.waiting = self.delay > 0;
                 if self.waiting {
                     out["after"] = json!(self.delay);
@@ -136,12 +167,23 @@ impl App {
         }) {
             return json!({"status":"Ein Account ist bereits in der Warteschlange"});
         }
+        if !added.is_empty() && self.jobs.is_empty() && self.active.is_none() {
+            self.failures = 0;
+            self.first_error.clear();
+        }
         self.jobs.extend(added);
         if !self.waiting && self.active.is_none() {
             if let Some(job) = self.jobs.pop_front() {
                 out["send"] = job.clone();
                 self.active = Some(job);
-                out["status"] = json!("Spiel wird gestartet …");
+                out["status"] = if self.failures == 0 {
+                    json!("Spiel wird gestartet …")
+                } else {
+                    json!(format!(
+                        "Weitere Starts …  |  Fehlgeschlagen · {}",
+                        self.failures
+                    ))
+                };
             }
         }
         out["pending"] = json!(self.jobs.len() + usize::from(self.active.is_some()));
@@ -180,6 +222,38 @@ mod tests {
         assert_eq!(data["clients"][0]["name"], "Äther");
         assert_eq!(data["clients"][1]["name"], "Quicklaunch");
         assert!(data.get("rows").is_none());
+    }
+    #[test]
+    fn damaged_account_cannot_be_queued() {
+        let mut a = app();
+        a.accounts[0]["blocked"] = json!(true);
+        assert!(a.update(json!({"op":"toggle","id":"a"}))["status"].is_string());
+        assert!(a.update(json!({"op":"accounts"}))["send"].is_null());
+    }
+    #[test]
+    fn earlier_failure_survives_later_success() {
+        for delay in [0, 2000] {
+            let mut a = app();
+            a.delay = delay;
+            let quick = json!({"op":"quick","count":2,"region":"us","language":"de","steam":false});
+            a.update(quick.clone());
+            let mut next =
+                a.update(json!({"op":"complete","failed":true,"message":"Spielordner fehlt"}));
+            if delay > 0 {
+                next = a.update(json!({"op":"resume"}));
+            }
+            assert_eq!(next["send"]["region"], "us");
+            let result = a.update(json!({"op":"complete","failed":false,"message":"Gestartet"}));
+            assert_eq!(result["pending"], 0);
+            assert!(result["status"]
+                .as_str()
+                .unwrap()
+                .contains("Spielordner fehlt"));
+            a.update(json!({"op":"resume"}));
+            a.update(json!({"op":"quick","count":1,"region":"us","language":"","steam":false}));
+            let result = a.update(json!({"op":"complete","failed":false,"message":"Bereit"}));
+            assert_eq!(result["status"], "Bereit");
+        }
     }
     #[test]
     fn timing() {

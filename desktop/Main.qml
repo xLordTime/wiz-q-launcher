@@ -181,7 +181,11 @@ ApplicationWindow {
                                 font.bold: true
                             }
                             Caption { text: row.modelData.group; Layout.maximumWidth: 100; visible: win.width > 600 }
-                            Caption { text: row.modelData.steam ? "Steam" : "Direkt"; Layout.preferredWidth: 56 }
+                            Caption {
+                                text: row.modelData.blocked ? "Startmethode prüfen" : row.modelData.steam ? "Steam" : "Direkt"
+                                color: row.modelData.blocked ? "#ffba76" : win.muted
+                                Layout.preferredWidth: row.modelData.blocked ? 152 : 56
+                            }
                             Label { text: row.modelData.region.toUpperCase(); color: win.accent; Layout.preferredWidth: 30 }
                             Caption { text: row.modelData.time; visible: prefs.showTime; Layout.preferredWidth: 84 }
                         }

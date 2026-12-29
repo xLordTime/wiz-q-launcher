@@ -50,36 +50,43 @@ impl Profile {
 
     // Only the columns needed by the UI. Never fetch the credentials or vault.
     pub fn accounts(&self, regions: &[Value]) -> Result<Vec<Value>> {
-        let mut stmt=self.db.prepare(
+        let mut stmt = self.db.prepare(
             "SELECT a.id,a.nickname,a.region,coalesce(g.name,''),
-             a.legacy_seconds+coalesce(t.total,0),coalesce(s.value='true',0),m.value
+             a.legacy_seconds+coalesce(t.total,0),s.value,r.value,m.value
              FROM accounts a LEFT JOIN groups g ON g.id=a.group_id
              LEFT JOIN (SELECT account_id,sum(elapsed) total FROM sessions GROUP BY account_id) t ON t.account_id=a.id
              LEFT JOIN settings s ON s.key='steam_account:'||a.id
              LEFT JOIN settings r ON r.key='launch_method_account:'||a.id
-             LEFT JOIN settings m ON m.key='launch_method:'||json_extract(r.value,'$')
+             LEFT JOIN settings m ON m.key='launch_method:'||CASE WHEN json_valid(r.value) THEN json_extract(r.value,'$') END
              ORDER BY a.position,a.nickname")?;
         let rows = stmt.query_map([], |r| {
             let mut region: String = r.get(2)?;
-            let mut steam: bool = r.get(5)?;
-            if let Some(method) = r
-                .get::<_, Option<String>>(6)?
-                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-            {
-                if let (Some(code), Some(mode), Some(_)) = (
-                    method["region"].as_str(),
-                    method["steam"].as_bool(),
-                    method["name"].as_str(),
-                ) {
-                    if regions.contains(&method["region"]) {
-                        region = code.to_owned();
-                        steam = mode;
+            // A damaged route must not disable the entire profile or silently
+            // launch with the default server instead of the configured one.
+            let mode = r.get::<_, Option<String>>(5)?;
+            let mode = mode.as_deref().map_or(Some(false), |v| serde_json::from_str::<bool>(v).ok());
+            let mut steam = mode.unwrap_or_default();
+            let route = r.get::<_, Option<String>>(6)?;
+            let mut blocked = mode.is_none();
+            if let Some(raw) = route {
+                let key = serde_json::from_str::<String>(&raw).ok();
+                let method = r.get::<_, Option<String>>(7)?
+                    .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                    .filter(|m| {
+                        m["name"].is_string() && m["steam"].is_boolean() && regions.contains(&m["region"])
+                    });
+                match (key, method) {
+                    (Some(id), Some(m)) if !id.is_empty() => {
+                        region = m["region"].as_str().unwrap_or_default().into();
+                        steam = m["steam"] == true;
                     }
+                    _ => blocked = true,
                 }
             }
+            blocked |= !regions.iter().any(|r| r == &region);
             Ok(
                 json!({"id":r.get::<_,String>(0)?,"name":r.get::<_,String>(1)?,"region":region,
-                "steam":steam,"group":r.get::<_,String>(3)?,"time":duration(r.get(4)?)}),
+                "blocked":blocked,"steam":steam,"group":r.get::<_,String>(3)?,"time":duration(r.get(4)?)}),
             )
         })?;
         rows.collect()

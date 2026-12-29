@@ -52,8 +52,13 @@ impl Routes {
     fn plan(&self, v: &Value, profile: &Profile) -> std::result::Result<Value, &'static str> {
         if let Some(id) = v.get("id") {
             let id = id.as_str().ok_or("Ungültige Account-ID")?;
-            if !self.accounts.iter().any(|a| a["id"] == id) {
-                return Err("Unbekannter Account");
+            let account = self
+                .accounts
+                .iter()
+                .find(|a| a["id"] == id)
+                .ok_or("Unbekannter Account")?;
+            if account["blocked"] == true {
+                return Err("Startmethode in Wiz Q 6 prüfen.");
             }
             if profile.busy(id) {
                 return Err("Account läuft bereits.");
@@ -94,13 +99,29 @@ fn read_events(reader: impl BufRead, tx: mpsc::SyncSender<Event>, ui: bool) {
     let _ = tx.send(if ui { Event::Quit } else { Event::Offline });
 }
 
+// Steam can wait 183s, the window 180s and the login worker 115s.
+// A missing reply beyond those limits must not permanently block the queue.
+const START_LIMIT: Duration = Duration::from_secs(540);
+const OPEN_LIMIT: Duration = Duration::from_secs(60);
+
+fn next_wakeup(heartbeat: Option<Instant>, launch: Option<Instant>) -> Option<Instant> {
+    heartbeat.into_iter().chain(launch).min()
+}
+
 fn serve(child: &mut Child) -> Result<()> {
     let input = child.stdin.as_mut().ok_or("pipe")?;
-    let mut output = BufReader::new(child.stdout.take().ok_or("pipe")?);
+    let output = BufReader::new(child.stdout.take().ok_or("pipe")?);
+    let (tx, rx) = mpsc::sync_channel(16);
+    let other = tx.clone();
+    thread::spawn(move || read_events(output, other, false));
     let opened = loop {
-        let mut line = String::new();
-        output.read_line(&mut line)?;
-        let response: Value = serde_json::from_str(&line)?;
+        let response = match rx.recv_timeout(OPEN_LIMIT) {
+            Ok(Event::Adapter(data)) => data,
+            Err(RecvTimeoutError::Timeout) => {
+                return Err(io::Error::from(io::ErrorKind::TimedOut).into())
+            }
+            _ => return Err("adapter handshake".into()),
+        };
         match response["op"].as_str() {
             Some("opened") => break response,
             Some("notice") => return emit(response),
@@ -129,11 +150,8 @@ fn serve(child: &mut Child) -> Result<()> {
     emit(
         json!({"op":"profile","accounts":routes.accounts,"regions":routes.regions,"languages":routes.languages,"delay":opened["delay"]}),
     )?;
-    let (tx, rx) = mpsc::sync_channel(16);
-    let other = tx.clone();
-    thread::spawn(move || read_events(output, other, false));
     thread::spawn(move || read_events(io::stdin().lock(), tx, true));
-    let mut active: Option<Value> = None;
+    let mut active: Option<(Value, Instant)> = None;
     let interval = Duration::from_secs(5);
     let mut next = Instant::now() + interval;
     let service_result = (|| -> Result<()> {
@@ -144,15 +162,20 @@ fn serve(child: &mut Child) -> Result<()> {
                 }
                 next = Instant::now() + interval;
             }
-            let event = if profile.running() {
-                match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {
-                    Ok(e) => e,
-                    Err(RecvTimeoutError::Timeout) => continue,
-                    Err(_) => return Err("channel".into()),
-                }
-            } else {
-                rx.recv()?
-            };
+            let limit = active.as_ref().map(|(_, deadline)| *deadline);
+            if limit.is_some_and(|d| Instant::now() >= d) {
+                return Err(io::Error::from(io::ErrorKind::TimedOut).into());
+            }
+            let event =
+                if let Some(deadline) = next_wakeup(profile.running().then_some(next), limit) {
+                    match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                        Ok(e) => e,
+                        Err(RecvTimeoutError::Timeout) => continue,
+                        Err(_) => return Err("channel".into()),
+                    }
+                } else {
+                    rx.recv()?
+                };
             match event {
                 Event::Quit => return Ok(()),
                 Event::Offline => return Err("worker".into()),
@@ -160,13 +183,15 @@ fn serve(child: &mut Child) -> Result<()> {
                     match routes.plan(&v, &profile) {
                         Ok(job) => {
                             send(&mut *input, &job)?;
-                            active = Some(job);
+                            active = Some((job, Instant::now() + START_LIMIT));
                         }
-                        Err(message) => emit(json!({"op":"complete","message":message}))?,
+                        Err(message) => {
+                            emit(json!({"op":"complete","failed":true,"message":message}))?
+                        }
                     }
                 }
                 Event::Adapter(data) => {
-                    let job = active.take().ok_or("unexpected result")?;
+                    let (job, _) = active.take().ok_or("unexpected result")?;
                     if data["op"] == "started" {
                         if job["id"] != data["account_id"]
                             || !routes.regions.contains(&data["region"])
@@ -181,7 +206,9 @@ fn serve(child: &mut Child) -> Result<()> {
                     } else if data["op"] != "failed" {
                         return Err("protocol".into());
                     }
-                    emit(json!({"op":"complete","message":data["message"]}))?;
+                    emit(
+                        json!({"op":"complete","failed":data["op"]=="failed","message":data["message"]}),
+                    )?;
                 }
                 Event::Ui(_) => {}
             }
@@ -196,15 +223,41 @@ fn run() -> Result<()> {
     let result = serve(&mut child);
     // Keep the adapter's profile lock until the last SQLite transaction is complete.
     drop(child.stdin.take());
-    child.wait()?;
+    // Give the adapter time to release the profile, even on a broken pipe.
+    // Only the adapter is ours to terminate, never Steam or the game.
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while child.try_wait()?.is_none() {
+        if Instant::now() >= deadline {
+            child.kill()?;
+            child.wait()?;
+            return Err(io::Error::from(io::ErrorKind::TimedOut).into());
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
     result
 }
 
 fn main() {
-    if run().is_err() {
-        let _ = emit(
-            json!({"op":"notice","message":"Profildienst unterbrochen. Profil prüfen und Desktop neu starten."}),
-        );
+    if let Err(error) = run() {
+        let message = if error
+            .downcast_ref::<io::Error>()
+            .is_some_and(|e| e.kind() == io::ErrorKind::TimedOut)
+        {
+            "Zeitlimit des Profildienstes erreicht. Wartende Starts wurden verworfen. Desktop neu öffnen."
+        } else {
+            "Profildienst unterbrochen. Profil prüfen und Desktop neu starten."
+        };
+        let _ = emit(json!({"op":"notice","message":message}));
         std::process::exit(1);
     }
+}
+
+#[test]
+fn watchdog_does_not_poll_when_idle_or_skip_heartbeats() {
+    let now = Instant::now();
+    let deadline = now + START_LIMIT;
+    assert_eq!(next_wakeup(None, None), None);
+    assert_eq!(next_wakeup(None, Some(deadline)), Some(deadline));
+    assert_eq!(next_wakeup(Some(now), Some(deadline)), Some(now));
+    assert_eq!(next_wakeup(Some(deadline), Some(now)), Some(now));
 }
