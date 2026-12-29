@@ -39,7 +39,7 @@ class Bridge final : public QObject {
             if (op == "locked" || op == "notice") {
                 notice = op == "notice";
                 emit changed({{"locked", !notice}, {"status", msg["message"].toString("Profil entsperren")}});
-            } else if (op == "profile" || op == "complete") {
+            } else if (op == "profile" || op == "complete" || op == "clients") {
                 dispatch(msg);
             }
         }
@@ -67,6 +67,9 @@ public:
         const auto dir = QCoreApplication::applicationDirPath();
         service.setWorkingDirectory(dir);
 #ifdef Q_OS_WIN
+        service.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args){
+            args->flags |= 0x08000000; // CREATE_NO_WINDOW for the console service
+        });
         service.start(dir + "/service/WizQService.exe", {"--desktop-service"});
 #else
         service.start("python3", {"-m","wizq.desktop_service"});

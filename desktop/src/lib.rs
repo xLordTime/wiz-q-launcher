@@ -53,6 +53,18 @@ impl App {
                 out["ready"] = json!(true);
                 out["status"] = json!("Bereit");
             }
+            "clients" => {
+                let mut clients = e["items"].as_array().cloned().unwrap_or_default();
+                for client in &mut clients {
+                    client["name"] = self
+                        .accounts
+                        .iter()
+                        .find(|row| row["id"] == client["id"])
+                        .map(|row| row["name"].clone())
+                        .unwrap_or_else(|| json!("Quicklaunch"));
+                }
+                out["clients"] = json!(clients);
+            }
             "search" => {
                 self.search = e["text"].as_str().unwrap_or("").trim().to_lowercase();
                 out["rows"] = self.view();
@@ -107,7 +119,7 @@ impl App {
             }
             "offline" => {
                 *self = Self::default();
-                return json!({"ready":false,"pending":0,"rows":[],"selection":[],"status":"Profildienst beendet. Launcher neu öffnen."});
+                return json!({"ready":false,"pending":0,"clients":[],"rows":[],"selection":[],"status":"Profildienst beendet. Launcher neu öffnen."});
             }
             _ => return out,
         }
@@ -159,6 +171,15 @@ mod tests {
         let mut a = App::default();
         a.update(json!({"op":"profile","accounts":[{"id":"a","name":"Äther"}],"regions":["us","de"],"languages":["","de"]}));
         a
+    }
+    #[test]
+    fn clients() {
+        let mut a = app();
+        let data =
+            a.update(json!({"op":"clients","items":[{"pid":1,"id":"a"},{"pid":2,"id":null}]}));
+        assert_eq!(data["clients"][0]["name"], "Äther");
+        assert_eq!(data["clients"][1]["name"], "Quicklaunch");
+        assert!(data.get("rows").is_none());
     }
     #[test]
     fn timing() {

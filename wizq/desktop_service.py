@@ -12,9 +12,22 @@ from .settings import GAME_LANGUAGES, REGIONS, get
 from .storage import Store
 from .vault import Vault
 
+_output_lock = threading.Lock()
+
 
 def emit(op, **fields):
-    print(json.dumps(dict(op=op, **fields)), flush=True)
+    with _output_lock:
+        print(json.dumps(dict(op=op, **fields)), flush=True)
+
+
+def publish_clients(sessions):
+    emit(
+        "clients",
+        items=[
+            dict(pid=pid, region=state["region"], id=state["account_id"])
+            for (pid, _), state in sessions.live.items()
+        ],
+    )
 
 
 def profile(store):
@@ -56,6 +69,7 @@ def launch(event, accounts, store, vault, sessions, mutex):
     result = backend.launch(store, vault, region, account, language=language, steam=steam)
     with mutex:
         sessions.start(*(result[key] for key in ("pid", "created", "hwnd", "region", "account_id")))
+        publish_clients(sessions)
     return result["warning"] or f"{result['region'].upper()} · Client gestartet"
 
 
@@ -91,8 +105,8 @@ def serve(paths):
         def track():
             while not stop.wait(5):
                 with mutex:
-                    if sessions.live:
-                        sessions.heartbeat(backend.alive)
+                    if sessions.live and sessions.heartbeat(backend.alive):
+                        publish_clients(sessions)
 
         thread = threading.Thread(target=track, daemon=True)
         thread.start()

@@ -40,6 +40,7 @@ ApplicationWindow {
     property var rows: []
     property var selection: []
     readonly property int selectedCount: selection.length
+    property var clients: []
     property var regions: []
     property var languages: []
     property int pending: 0
@@ -55,7 +56,7 @@ ApplicationWindow {
     Connections {
         target: desktop
         function onChanged(patch) {
-            for (let key of ["rows","selection","regions","languages","pending","status","ready","locked"])
+            for (let key of ["clients","rows","selection","regions","languages","pending","status","ready","locked"])
                 if (patch[key] !== undefined) win[key] = patch[key]
             if (patch.ready !== undefined) win.locked = false
         }
@@ -103,7 +104,7 @@ ApplicationWindow {
             visible: !win.locked
             spacing: 6
             Repeater {
-                model: ["Accounts", "Quicklaunch", "Darstellung"]
+                model: ["Accounts", "Quicklaunch", "Aktiv (" + win.clients.length + ")", "Darstellung"]
                 ActionButton {
                     required property int index
                     required property string modelData
@@ -118,7 +119,7 @@ ApplicationWindow {
             id: pages
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: win.locked ? 3 : win.tab
+            currentIndex: win.locked ? 4 : win.tab
             onCurrentIndexChanged: if (prefs.motion) transitionIn.restart()
             NumberAnimation {
                 id: transitionIn
@@ -236,6 +237,35 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     onClicked: desktop.action({op:"quick", region:win.regions[region.currentIndex],
                         language:win.languages[language.currentIndex], count:count.value, steam:prefs.steam})
+                }
+            }
+            ListView {
+                id: running
+                model: win.clients
+                spacing: 5
+                clip: true
+                ScrollBar.vertical: ScrollBar {}
+                Caption {
+                    anchors.centerIn: parent
+                    visible: !running.count
+                    text: "Keine über diesen Desktop gestarteten Clients"
+                }
+                delegate: Rectangle {
+                    required property var modelData
+                    id: client
+                    width: running.width - 12
+                    height: prefs.dense ? 38 : 54
+                    radius: 7
+                    color: "#192130"
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        Rectangle { width: 7; height: 7; radius: 4; color: win.accent }
+                        Caption { text: client.modelData.name; color: "white"; Layout.fillWidth: true }
+                        Caption { text: client.modelData.region.toUpperCase(); color: win.accent }
+                        Caption { text: "PID " + client.modelData.pid; Layout.preferredWidth: 100 }
+                    }
                 }
             }
             ColumnLayout {

@@ -5,7 +5,7 @@ Diese Windows-Vorschau läuft neben dem klassischen Build. Das ZIP vollständig 
 ## Umfang
 
 - Rust verwaltet den Accountfilter, die Auswahl und bis zu 32 Aufträge. Starts erfolgen einzeln mit der im Profil eingestellten Pause nach jedem Abschluss. „Wartende entfernen“ lässt den aktuellen Start zu Ende laufen.
-- Qt Quick stellt die virtualisierte Liste, den Quicklaunch für 1–8 leere Instanzen und die Darstellungseinstellungen bereit. Spielzeiten sind eine Momentaufnahme beim Öffnen.
+- Qt Quick stellt die virtualisierte Liste, den Quicklaunch für 1–8 leere Instanzen und die Darstellungseinstellungen bereit. „Aktiv“ zeigt die in dieser Desktop-Sitzung gestarteten Clients mit Region und PID. Spielzeiten sind eine Momentaufnahme beim Öffnen.
 - Der kleine Qt/C++-Adapter verbindet QML und die Rust-Bibliothek im GUI-Thread. Er steuert den Prozess und den Timer. Die Ereignisse profile und complete kommen ausschließlich vom Dienst.
 - Der lokale Python-Dienst verwendet die bestehenden Module für Profilzugriff, Tresor, Steam, Spielstart und Sitzungen. Die Kommunikation erfolgt über anonyme Prozess-Pipes. Das Masterpasswort wird direkt an den Dienst übergeben. Account-Zugangsdaten bleiben im bestehenden Backend.
 - Neue Profile, Accountbearbeitung, Installationspfade, Fensterlayouts, Addons, Synchronisierung und Updates werden weiterhin im klassischen Launcher verwaltet. Die Vorschau führt die entsprechenden Hintergrundfunktionen des klassischen Launchers nicht aus. Sie hat keinen eigenen Auto-Updater.

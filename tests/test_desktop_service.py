@@ -37,6 +37,9 @@ def test_unlock_and_launch(profile, monkeypatch, capsys):
     data = capsys.readouterr().out
     assert "private-" not in data and "test-master" not in data
     events = [json.loads(line) for line in data.splitlines()]
+    clients = [r["items"] for r in events if r["op"] == "clients"]
+    assert clients[-1] == [{"id": None, "region": "us", "pid": 1}, {"id": aid, "region": "de", "pid": 2}]
+    events = [r for r in events if r["op"] != "clients"]
     assert [r["op"] for r in events] == ["locked", "locked", "profile", "complete", "complete", "complete"]
     assert events[2]["accounts"][0]["name"] == "Test"
     assert calls == [
