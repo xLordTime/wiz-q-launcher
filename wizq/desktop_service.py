@@ -5,6 +5,7 @@ import sys
 from contextlib import ExitStack
 
 from . import backend
+from .desktop_options import manage, options
 from .paths import Paths, ProfileLock
 from .settings import GAME_LANGUAGES, REGIONS, get
 from .storage import Store
@@ -61,6 +62,7 @@ def serve(paths):
                 return
         emit(
             "opened",
+            options=options(store),
             database=str(paths.database),
             regions=list(REGIONS),
             languages=["", *GAME_LANGUAGES],
@@ -69,8 +71,29 @@ def serve(paths):
         used_tools = False
         for line in sys.stdin:
             event = json.loads(line)
+            if event.get("op") == "lock":
+                vault.lock()
+                emit("locked", windows=vault.mode == "windows")
+                continue
+            if vault.key is None:
+                if event.get("op") == "unlock":
+                    try:
+                        vault.unlock(event.pop("password", None))
+                    except ValueError:
+                        emit("locked", windows=vault.mode == "windows", message="Entsperren fehlgeschlagen.")
+                    else:
+                        emit("unlocked")
+                continue
             if event.get("op") == "tools":
                 used_tools = True
+                if isinstance(event.get("page"), dict):
+                    try:
+                        message = manage(paths, store, event["page"])
+                    except (ValueError, TypeError, KeyError, OSError):
+                        message = "Änderung fehlgeschlagen. Eingabe und Pfad prüfen."
+                    emit("returned", selection=event.get("selection", []), options=options(store),
+                         delay=get(store, "launch_delay"), message=message)
+                    continue
                 from .desktop_tools import run_tools
 
                 result = run_tools(paths, store, vault, event, emit)

@@ -55,3 +55,15 @@ def test_exclusive(profile):
             service.serve(paths)
     finally:
         lock.close()
+
+
+def test_relock_blocks_operations_until_unlocked(profile, monkeypatch, capsys):
+    paths, store, _ = profile
+    unlock = dict(op="unlock", password="test-master-password")
+    job = dict(op="tools", page=dict(action="group", value="Raid"), selection=[])
+    requests = [unlock, dict(op="lock"), job, dict(op="unlock", password="wrong"), job, unlock, job]
+    monkeypatch.setattr(sys, "stdin", io.StringIO("".join(json.dumps(r) + "\n" for r in requests)))
+    service.serve(paths)
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r["op"] for r in events] == ["locked", "opened", "locked", "locked", "unlocked", "returned"]
+    assert store.query("SELECT name FROM groups") == [{"name": "Raid"}]

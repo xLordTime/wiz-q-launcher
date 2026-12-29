@@ -10,10 +10,23 @@ Diese Windows-Vorschau läuft neben dem klassischen Build. Das ZIP vollständig 
 - WizQService.exe ist ein eigener Rust-Prozess. Er liest die Accountübersicht aus SQLite, prüft die Startaufträge und führt das Sitzungsprotokoll. Während des Spiels prüft er alle fünf Sekunden PID, Startzeit und Dateinamen. Ohne laufende Clients wartet der Dienst auf Nachrichten.
 - WizQAdapter.exe verwendet den bestehenden Python-Code für die exklusive Profilsperre, Tresor, Steam, Spielstart und Autologin. Rust reicht das Masterpasswort über lokale Prozess-Pipes weiter. Die gespeicherten Spielpasswörter bleiben im Adapter. Der Dienst übernimmt das Profil erst nach erfolgreicher Entsperrung.
 - Beim Wiederöffnen schließt der Dienst hinterlassene Sitzungen am letzten gespeicherten Zeitpunkt ab. Zeitabstände über 30 Sekunden werden ausgelassen. Bei einem Schreibfehler wird die Transaktion zurückgerollt und der Dienst beendet.
-- Test 2 öffnet über „Vollansicht“ die bisherigen Qt-Widgets-Seiten von Wiz Q 6. „Werkzeuge“ führt direkt zu einzelnen Funktionen. F1 öffnet die Hilfe. Strg+Umschalt+K wechselt die Ansicht. Zum Einrichten eines neuen Profils die Vollansicht starten.
-- Beide Ansichten verwenden dasselbe Profil. Während der Vollansicht pausiert der Rust-Dienst seine Sitzungsverwaltung. Die Vollansicht übernimmt die offenen Sitzungen und gibt sie beim Zurückwechseln zusammen mit der aktuellen Auswahl zurück. Während eines Starts erst das Ende der Warteschlange abwarten.
-- Tray, globale Hotkeys, Discord, Addons und Cloud-Synchronisierung laufen in der Vollansicht. Clips benötigen externes FFmpeg. Testinstallationen manuell aktualisieren. Die Update-Seite bezieht sich auf den klassischen Launcher.
 
+## Test 3
+
+Kompakt- und Vollansicht verwenden eine gemeinsame Rust-Sitzung und ein QML-Fenster. Mit Strg+Umschalt+K wechseln. Strg+L sperrt den Tresor. F1 führt zur klassischen Hilfe. Die zweite Startmenü-Verknüpfung „Klassik“ startet die bisherige Anwendung separat. Vorher den Desktop schließen.
+
+| Bereich | Im QML-Fenster | Über die klassischen Werkzeuge |
+| --- | --- | --- |
+| Start | Accountauswahl, Suche, Warteschlange, acht Regionen, Steam, Sprache, leere Instanzen | Parallele Starts, Startprofile und Installationssuche |
+| Accounts | Favoriten, Spitznamen, Gruppen erstellen und zuordnen | Zugangsdaten, Anlegen und Löschen, Drag-and-drop, Startmethoden |
+| Spielzeit | Accountzeiten, Sitzungen, bis zu 60 Spieltage, überschneidungsfreie Aktivität in 24 Stunden | CSV-Export und Detailansicht |
+| Profil | Suche in den sichtbaren Profiloptionen, Sicherung, Sperre | Wiederherstellung, Migration, Export, Passwortwechsel |
+| Oberfläche | Akzent, Bewegung, Schriftgröße, Vordergrund, kompakte Liste | Mini, eigene Themes, Fenstereditor, Tray und globale Hotkeys |
+| Erweiterungen | Direkteinstiege unter Werkzeuge | Addons, Stat Monitor, Aufnahme, Theme Creator, Cloud-Sync, Discord |
+
+Bei den klassischen Werkzeugen wechselt die Sitzungsverwaltung vorübergehend zur bisherigen Anwendung. „Zurück zum Desktop“ gibt die aktuellen Sitzungen und die Auswahl zurück. Während eines Starts erst das Ende der Warteschlange abwarten. Die Spielzeitansicht über „Aktualisieren“ neu einlesen.
+
+Die Profiloptionen sind gemeinsam gespeichert. Tray, parallele Starts, Discord, globale Hotkeys und Addon-Hintergrundaufgaben benötigen die klassische Ansicht. Clips erfordern externes FFmpeg. Die Update-Seite betrifft den klassischen Launcher. Das Testpaket manuell aktualisieren. Die Installation verwendet dasselbe Profil wie Wiz Q 6. Vor dem Test ein Backup anlegen.
 ## Fehler beim Starten
 
 - „Startmethode prüfen“ betrifft nur den markierten Account. Prüfe in Wiz Q 6 seine Region, den Steam-Modus und die zugeordnete Startmethode. Die Vorschau überschreibt fehlerhafte Zuordnungen nicht.

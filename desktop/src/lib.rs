@@ -43,6 +43,17 @@ impl App {
         let id = e["id"].as_str().unwrap_or("");
         let mut added = Vec::new();
         match e["op"].as_str().unwrap_or("") {
+            "edited" => {
+                self.accounts = e["accounts"].as_array().cloned().unwrap_or_default();
+                out["rows"] = self.view();
+                out["directory"] = json!(self.accounts);
+                out["ready"] = json!(true);
+                out["status"] = json!(if e["ok"] == true {
+                    "Gespeichert"
+                } else {
+                    "Änderung abgelehnt"
+                });
+            }
             "profile" => {
                 self.ready = true;
                 self.accounts = e["accounts"].as_array().cloned().unwrap_or_default();
@@ -66,7 +77,11 @@ impl App {
                 out["regions"] = self.regions.clone();
                 out["languages"] = self.languages.clone();
                 out["ready"] = json!(true);
-                out["status"] = json!("Bereit");
+                out["stats"] = e["stats"].clone();
+                out["options"] = e["options"].clone();
+                out["groups"] = e["groups"].clone();
+                out["directory"] = json!(self.accounts);
+                out["status"] = json!(e["message"].as_str().unwrap_or("Bereit"));
             }
             "clients" => {
                 let mut clients = e["items"].as_array().cloned().unwrap_or_default();

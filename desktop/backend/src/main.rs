@@ -148,12 +148,13 @@ fn serve(child: &mut Child, restoring: &mut bool) -> Result<()> {
         languages: opened["languages"].as_array().ok_or("languages")?.clone(),
     };
     emit(
-        json!({"op":"profile","accounts":routes.accounts,"regions":routes.regions,"languages":routes.languages,"delay":opened["delay"]}),
+        json!({"op":"profile","accounts":routes.accounts,"regions":routes.regions,"languages":routes.languages,"delay":opened["delay"],"stats":profile.stats()?,"groups":profile.groups()?,"options":opened["options"]}),
     )?;
     thread::spawn(move || read_events(io::stdin().lock(), tx, true));
     let mut active: Option<(Value, Instant)> = None;
     let interval = Duration::from_secs(5);
     let mut next = Instant::now() + interval;
+    let mut locked = false;
     let service_result = (|| -> Result<()> {
         loop {
             if profile.running() && Instant::now() >= next {
@@ -179,6 +180,29 @@ fn serve(child: &mut Child, restoring: &mut bool) -> Result<()> {
             match event {
                 Event::Quit => return Ok(()),
                 Event::Offline => return Err("worker".into()),
+                Event::Ui(v) if v["op"] == "lock" && !locked && active.is_none() => {
+                    locked = true;
+                    send(&mut *input, &json!({"op":"lock"}))?;
+                }
+                Event::Ui(v) if locked => {
+                    if v["op"] == "unlock" {
+                        send(
+                            &mut *input,
+                            &json!({"op":"unlock","password":v["password"]}),
+                        )?;
+                    }
+                }
+                Event::Adapter(data) if locked && data["op"] == "locked" => emit(data)?,
+                Event::Adapter(data) if locked && data["op"] == "unlocked" => {
+                    locked = false;
+                    emit(data)?;
+                }
+                Event::Ui(v) if v["op"] == "edit" && active.is_none() => {
+                    let ok = profile.edit(&v).is_ok();
+                    routes.accounts = profile.accounts(&routes.regions)?;
+                    emit(json!({"op":"edited","accounts":routes.accounts,"ok":ok}))?;
+                    emit(profile.clients())?;
+                }
                 Event::Ui(v) if v["op"] == "tools" && active.is_none() => {
                     // Exactly one writer owns the sessions during the entire switch.
                     profile.heartbeat(false, process::alive)?;
@@ -197,7 +221,7 @@ fn serve(child: &mut Child, restoring: &mut bool) -> Result<()> {
                                 routes.accounts = profile.accounts(&routes.regions)?;
                                 emit(
                                     json!({"op":"profile","accounts":routes.accounts,"regions":routes.regions,
-                                    "languages":routes.languages,"delay":data["delay"],"selection":data["selection"]}),
+                                    "languages":routes.languages,"delay":data["delay"],"selection":data["selection"],"stats":profile.stats()?,"groups":profile.groups()?, "options":data["options"],"message":data["message"]}),
                                 )?;
                                 emit(profile.clients())?;
                                 break;

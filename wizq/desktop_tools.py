@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication, QPushButton
 from . import backend
 from .app import Window, app_icon, unlock
 from .desktop import ADDON_NAMES, Location
+from .desktop_options import options
 from .sessions import Sessions
 from .settings import get
 
@@ -57,8 +58,8 @@ class SharedSessions(Sessions):
 class FullWindow(Window):
     def __init__(self, paths, store, vault):
         super().__init__(paths, store, vault, sessions=SharedSessions(store))
-        self.setWindowTitle("Wiz Q · Test 2 · Vollansicht")
-        back = QPushButton("Zurück zur Kompaktansicht")
+        self.setWindowTitle("Wiz Q · Test 3 · Klassische Werkzeuge")
+        back = QPushButton("Zurück zum Desktop")
         back.setToolTip("Zurück zur Rust-Oberfläche (Strg+Umschalt+K)")
         back.clicked.connect(self.quit_app)
         self.statusBar().addPermanentWidget(back)
@@ -113,5 +114,5 @@ def run_tools(paths, store, vault, event, emit):
     if vault.key is None and not unlock(vault):
         emit("restart")
         return (None, False)
-    emit("returned", selection=selected, delay=get(store, "launch_delay"))
+    emit("returned", options=options(store), selection=selected, delay=get(store, "launch_delay"))
     return None

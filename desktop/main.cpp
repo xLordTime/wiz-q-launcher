@@ -6,6 +6,8 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QTimer>
+#include <QEvent>
+#include <QElapsedTimer>
 #include <QDir>
 
 extern "C" char *wiz_dispatch(const char *);
@@ -17,6 +19,17 @@ class Bridge final : public QObject {
     QProcess service;
     QTimer pause;
     bool notice = false;
+    QElapsedTimer idle;
+    bool eventFilter(QObject *, QEvent *event) override {
+        switch (event->type()) {
+            case QEvent::KeyPress: case QEvent::MouseButtonPress:
+            case QEvent::Wheel: case QEvent::TouchBegin: case QEvent::MouseMove:
+                idle.restart();
+                break;
+            default: break;
+        }
+        return false;
+    }
 
     void send(const QJsonObject &obj) {
         service.write(QJsonDocument(obj).toJson(QJsonDocument::Compact) + '\n');
@@ -36,19 +49,27 @@ class Bridge final : public QObject {
         while (service.canReadLine()) {
             auto msg = QJsonDocument::fromJson(service.readLine()).object();
             auto op = msg["op"].toString();
-            if (op == "visible") {
+            if (op == "unlocked") {
+                idle.restart();
+                emit changed({{"locked",false},{"status","Bereit"}});
+            } else if (op == "visible") {
                 emit changed({{"toolsVisible", true}});
             } else if (op == "locked" || op == "notice") {
                 notice = op == "notice";
                 if (notice) dispatch({{"op","offline"}});
-                emit changed({{"locked", !notice}, {"status", msg["message"].toString("Profil entsperren")}});
-            } else if (op == "profile" || op == "complete" || op == "clients") {
+                emit changed({{"windowsUnlock", msg["windows"].toBool()}, {"locked", !notice}, {"status", msg["message"].toString("Profil entsperren")}});
+            } else if (op == "edited" || op == "profile" || op == "complete" || op == "clients") {
+                if (op == "profile") idle.restart();
                 dispatch(msg);
             }
         }
     }
 public:
+    Q_INVOKABLE int idleMinutes() const { return int(idle.elapsed()/60000); }
+    Q_INVOKABLE void lockVault() { send({{"op","lock"}}); }
     Bridge() {
+        idle.start();
+        QCoreApplication::instance()->installEventFilter(this);
         pause.setSingleShot(true);
         pause.setTimerType(Qt::PreciseTimer);
         connect(&pause, &QTimer::timeout, this, [this]{dispatch({{"op","resume"}});});
@@ -86,6 +107,16 @@ public:
     Q_INVOKABLE void action(const QVariantMap &event) {
         static const QStringList allowed{"toggle","accounts","quick","search","clear","cancel"};
         if (allowed.contains(event.value("op").toString())) dispatch(QJsonObject::fromVariantMap(event));
+    }
+    Q_INVOKABLE void manage(const QVariantMap &job, const QVariantList &selection) {
+        auto item = QJsonObject::fromVariantMap(job);
+        const auto action = item["action"].toString();
+        if (action == "rename" || action == "move" || action == "favorite") {
+            item["op"] = "edit";
+            send(item);
+        } else {
+            send({{"op","tools"},{"page",item},{"selection",QJsonValue::fromVariant(selection)}});
+        }
     }
     Q_INVOKABLE void tools(const QString &page, const QVariantList &selection) {
         if (service.state() != QProcess::Running) {

@@ -52,9 +52,9 @@ impl Profile {
     pub fn accounts(&self, regions: &[Value]) -> Result<Vec<Value>> {
         let mut stmt = self.db.prepare(
             "SELECT a.id,a.nickname,a.region,coalesce(g.name,''),
-             a.legacy_seconds+coalesce(t.total,0),s.value,r.value,m.value
+             a.legacy_seconds+coalesce(t.total,0),s.value,r.value,m.value,a.favorite,a.group_id,coalesce(t.n,0)+a.legacy_sessions
              FROM accounts a LEFT JOIN groups g ON g.id=a.group_id
-             LEFT JOIN (SELECT account_id,sum(elapsed) total FROM sessions GROUP BY account_id) t ON t.account_id=a.id
+             LEFT JOIN (SELECT account_id,sum(elapsed) total,count(*) n FROM sessions GROUP BY account_id) t ON t.account_id=a.id
              LEFT JOIN settings s ON s.key='steam_account:'||a.id
              LEFT JOIN settings r ON r.key='launch_method_account:'||a.id
              LEFT JOIN settings m ON m.key='launch_method:'||CASE WHEN json_valid(r.value) THEN json_extract(r.value,'$') END
@@ -86,10 +86,77 @@ impl Profile {
             blocked |= !regions.iter().any(|r| r == &region);
             Ok(
                 json!({"id":r.get::<_,String>(0)?,"name":r.get::<_,String>(1)?,"region":region,
-                "blocked":blocked,"steam":steam,"group":r.get::<_,String>(3)?,"time":duration(r.get(4)?)}),
+                "blocked":blocked,"steam":steam,"group":r.get::<_,String>(3)?,"time":duration(r.get(4)?),
+                "seconds":r.get::<_,f64>(4)?,"favorite":r.get::<_,bool>(8)?,
+                "groupId":r.get::<_,Option<String>>(9)?,"sessions":r.get::<_,i64>(10)?}),
             )
         })?;
         rows.collect()
+    }
+
+    pub fn stats(&self) -> Result<Value> {
+        let end = now();
+        let cutoff = end - 86400.;
+        let mut stmt = self
+            .db
+            .prepare("SELECT started,ended FROM activity WHERE ended>? ORDER BY started")?;
+        let mut rows = stmt.query([cutoff])?;
+        let mut last = cutoff;
+        let mut active = 0.;
+        while let Some(row) = rows.next()? {
+            let from = row.get::<_, f64>(0)?.max(last);
+            let until = row.get::<_, f64>(1)?.min(end);
+            if until > from {
+                active += until - from;
+                last = until;
+            }
+        }
+        let mut daily = self.db.prepare(
+            "SELECT date(started,'unixepoch','localtime') day,sum(elapsed),count(*) FROM sessions
+            GROUP BY day ORDER BY day DESC LIMIT 60",
+        )?;
+        let days = daily
+            .query_map([], |r| {
+                Ok(json!({"date":r.get::<_,Option<String>>(0)?,
+            "time":duration(r.get(1)?),"sessions":r.get::<_,i64>(2)?}))
+            })?
+            .collect::<Result<Vec<_>>>()?;
+        Ok(json!({"active":duration(active),"days":days}))
+    }
+
+    pub fn groups(&self) -> Result<Vec<Value>> {
+        let mut stmt = self
+            .db
+            .prepare("SELECT id,name FROM groups ORDER BY position,name")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(json!({"id":r.get::<_,String>(0)?,"name":r.get::<_,String>(1)?}))
+        })?;
+        rows.collect()
+    }
+
+    pub fn edit(&mut self, job: &Value) -> Result<()> {
+        let id = job["id"].as_str().ok_or(rusqlite::Error::InvalidQuery)?;
+        let value = job["value"].as_str().unwrap_or("").trim();
+        let changed = match job["action"].as_str() {
+            Some("favorite") => self
+                .db
+                .execute("UPDATE accounts SET favorite=NOT favorite WHERE id=?", [id])?,
+            Some("rename") if !value.is_empty() && value.chars().count() <= 100 => {
+                self.db.execute(
+                    "UPDATE accounts SET nickname=? WHERE id=?",
+                    params![value, id],
+                )?
+            }
+            Some("move") if job["value"].is_string() => self.db.execute(
+                "UPDATE accounts SET group_id=NULLIF(?,'') WHERE id=?",
+                params![value, id],
+            )?,
+            _ => return Err(rusqlite::Error::InvalidQuery),
+        };
+        if changed != 1 {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        Ok(())
     }
 
     // A handoff is possible only inside the same locked adapter lifetime.
@@ -238,6 +305,44 @@ mod tests {
             db,
             live: Vec::new(),
         }
+    }
+
+    #[test]
+    fn edit_public_fields_only() {
+        let mut p = fixture();
+        p.db.execute_batch(
+            "ALTER TABLE accounts ADD favorite INTEGER DEFAULT 0;
+            ALTER TABLE accounts ADD nickname TEXT; ALTER TABLE accounts ADD group_id TEXT;",
+        )
+        .unwrap();
+        for (action, value) in [("rename", "Test"), ("favorite", ""), ("move", "g")] {
+            p.edit(&json!({"action":action,"value":value,"id":"a"}))
+                .unwrap();
+        }
+        assert!(p
+            .edit(&json!({"action":"rename","value":"  ","id":"a"}))
+            .is_err());
+        assert_eq!(
+            p.db.query_row(
+                "SELECT nickname FROM accounts WHERE group_id='g' AND favorite=1",
+                [],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+            "Test"
+        );
+    }
+
+    #[test]
+    fn overlapping_activity_is_counted_once() {
+        let p = fixture();
+        let end = now() - 2.;
+        p.db.execute(
+            "INSERT INTO activity VALUES('a',?1-150,?1),('b',?1-130,?1)",
+            [end],
+        )
+        .unwrap();
+        assert_eq!(p.stats().unwrap()["active"], "0h 02m");
     }
 
     fn client() -> Value {
